@@ -2457,7 +2457,11 @@ export default function Home({
   // updates (breaking the trigger). If the refresh returns the SAME old
   // fetchedAt (Firebase cache itself is old), the deps don't change, so
   // the effect never re-fires — at most ONE heal per state change.
-  const FEED_HEAL_STALE_MS = 10 * 60 * 1000
+  // Dec 2026 CPU fix: 10 min → 35 min. The server cache TTL is 60 min and
+  // /api/refresh is now cache-first, so a 10-min heal just re-polled Firebase
+  // (and previously re-aggregated) every 10 min per open tab. 35 min still
+  // catches a genuinely stale SW/CDN payload while cutting those calls ~3.5x.
+  const FEED_HEAL_STALE_MS = 35 * 60 * 1000
   const feedAgeMs = fetchedAt ? Date.now() - fetchedAt.getTime() : 0
   const feedTooOld = fetchedAt !== null && feedAgeMs > FEED_HEAL_STALE_MS
   // ── Mesh-freshness guard ──

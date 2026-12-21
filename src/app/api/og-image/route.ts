@@ -200,8 +200,12 @@ async function GET$(req: NextRequest) {
 
     const composite = base.composite(composites)
 
+    // Dec 2026 CPU fix: drop `mozjpeg: true`. Its trellis optimisation is
+    // CPU-heavy (sharp was ~500ms CPU per image, 92 calls / 22k cpuMs in one
+    // day) while the visual difference at quality 85 is negligible and the
+    // image is CDN-cached for 7 days.
     const outputBuffer = await composite
-      .jpeg({ quality: 85, mozjpeg: true })
+      .jpeg({ quality: 85 })
       .toBuffer()
 
     // sharp's Buffer isn't assignable to BodyInit under TS 5.9's stricter

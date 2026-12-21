@@ -33,10 +33,13 @@ import { RoomPresence, type PresenceSnapshot } from '@/lib/mesh/mesh-presence'
 import { logMeshEvent } from '@/lib/mesh/mesh-log'
 import { rtdbGet, rtdbPut, serverTimestamp } from '@/lib/mesh/rtdb-rest'
 
-// Fluid Active CPU diet (Nov 2026 Hobby fair-use pause): refresh 30 min →
-// 3h, digest 30 min → 1h. Server-side floors (lease-server.ts) match, so
+// Fluid Active CPU diet: refresh 30 min → 3h (Nov 2026) → 6h (Dec 2026),
+// digest 30 min → 1h. Server-side floors (lease-server.ts) match, so
 // floored triggers are cheap 200s instead of full aggregations.
-const REFRESH_INTERVAL_MS = 3 * 60 * 60 * 1000
+// Dec 2026 CPU fix: 3h → 6h. Viewed categories still refresh on demand via
+// /api/news's 60-min TTL; this schedule only has to keep non-viewed rooms,
+// the archive pass and the sitemap moving. Halves the 4-category cron burn.
+const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000
 const NOTIFY_INTERVAL_MS = 20 * 60 * 1000
 const DIGEST_INTERVAL_MS = 60 * 60 * 1000
 const TICK_MS = 60 * 1000

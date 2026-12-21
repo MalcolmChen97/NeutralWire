@@ -37,8 +37,12 @@ import { MESH_PATHS, hashMeshNode, type MeshFeedNode } from '@/lib/mesh/mesh-pro
 import { signManifest } from '@/lib/mesh/mesh-sign'
 
 const ROOT = 'newsCache'
-const STALE_MS = 30 * 60 * 1000 // 30 minutes — for RSS categories (was 10 min)
-const MYCOUNTRY_STALE_MS = 30 * 60 * 1000 // 30 minutes — GDELT results are stable, no need to refresh often
+// Dec 2026 CPU fix: on-demand refresh TTL raised 30 → 60 min. Every stale-room
+// view used to launch a full RSS/GDELT re-aggregation (~5-10s CPU each); the
+// news still refreshes within an hour on view, and the cron keeps the main
+// rooms moving in the background.
+const STALE_MS = 60 * 60 * 1000 // 60 minutes — for RSS categories (was 30 min)
+const MYCOUNTRY_STALE_MS = 60 * 60 * 1000 // 60 minutes — GDELT results are stable
 const MIN_REFRESH_GAP_MS = 3 * 60 * 1000 // allow refresh every 3 min
 const FRESHNESS_WINDOW_MS = 48 * 60 * 60 * 1000 // keep topics younger than 48h when merging
 
@@ -72,6 +76,43 @@ const CACHE_VERSION = 7
 // ---------- In-process refresh bookkeeping ----------
 const REFRESH_IN_FLIGHT = new Map<string, Promise<CategoryCachePayload | null>>()
 const LAST_REFRESH_AT = new Map<string, number>()
+
+// ---------- Cross-instance refresh claim (Dec 2026 CPU fix) ----------
+// In-memory REFRESH_IN_FLIGHT only dedupes inside ONE warm instance. Vercel
+// Fluid Compute can run several cold instances at once, and the meter showed
+// the SAME room aggregated 3 times within 12 seconds (7-10s CPU each) by
+// /api/news tails + /api/refresh + the cron all seeing `stale` together.
+// A tiny Firebase claim (60-120s TTL, released when done) makes one room
+// refresh single-flight across every instance.
+const REFRESH_CLAIM_ROOT = 'refreshClaims'
+const REFRESH_CLAIM_TTL_MS = 2 * 60 * 1000
+let claimSeq = 0
+
+async function claimRoomRefresh(key: string): Promise<{
+  ok: boolean
+  path: string
+}> {
+  const owner = `${Date.now().toString(36)}-${(claimSeq++).toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 6)}`
+  const path = `${REFRESH_CLAIM_ROOT}/${key.replace(/[^a-zA-Z0-9_]/g, '_')}`
+  try {
+    const existing = await firebaseRead<{ at?: number }>(path)
+    if (
+      existing &&
+      typeof existing.at === 'number' &&
+      Date.now() - existing.at < REFRESH_CLAIM_TTL_MS
+    ) {
+      return { ok: false, path }
+    }
+    const wrote = await firebaseWrite(path, { at: Date.now(), owner })
+    if (!wrote) return { ok: true, path } // fail open — never block a refresh on a lock hiccup
+    const check = await firebaseRead<{ owner?: string }>(path)
+    return { ok: check?.owner === owner, path }
+  } catch {
+    return { ok: true, path }
+  }
+}
 
 /**
  * Returns true if this category is virtual (depends on the visitor's country).
@@ -319,6 +360,13 @@ export async function refreshCategory(
   const inflight = REFRESH_IN_FLIGHT.get(key)
   if (inflight) return inflight
 
+  // Cross-instance single-flight: another instance is already refreshing
+  // this room → serve the current cache instead of burning another 5-10s CPU.
+  const claim = await claimRoomRefresh(key)
+  if (!claim.ok) {
+    return readCachedNews(category, country)
+  }
+
   const p = (async () => {
     try {
       // ── usage-meter (Nov 16, 2026) ──
@@ -432,6 +480,8 @@ export async function refreshCategory(
       return null
     } finally {
       REFRESH_IN_FLIGHT.delete(key)
+      // Release the cross-instance claim (best-effort).
+      await firebaseWrite(claim.path, null).catch(() => {})
     }
   })()
 

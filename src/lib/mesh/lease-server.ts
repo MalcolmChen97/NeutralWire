@@ -80,12 +80,13 @@ export const CRON_JOB_INTERVALS = {
    *  round-the-clock 4-category re-aggregation every 30 min — visitor
    *  cron + the external cron service — was the main Fluid Active CPU
    *  burner behind the Nov 2026 Hobby fair-use pause, 12h vs 4h/30d.
-   *  Viewed categories still refresh on demand via /api/news's own
-   *  30-min TTL, so live feeds stay fresh; this schedule only has to
-   *  keep the non-viewed rooms, the archive pass and the sitemap moving.) */
+      * Viewed categories still refresh on demand via /api/news's own
+   *  60-min TTL, so live feeds stay fresh; this schedule only has to
+   *  keep the non-viewed rooms, the archive pass and the sitemap moving.
+   *  Dec 2026 CPU fix: 3h → 6h (halves the 4-category cron burn).) */
   refresh: {
-    clientIntervalMs: 3 * 60 * 60 * 1000,
-    serverFloorMs: 2 * 60 * 60 * 1000 + 55 * 60 * 1000, // 2h55m — just under the client interval
+    clientIntervalMs: 6 * 60 * 60 * 1000,
+    serverFloorMs: 5 * 60 * 60 * 1000 + 55 * 60 * 1000, // 5h55m — just under the client interval
   },
   /** Timezone-aware briefings — unchanged (light route: reads + sends
    *  only; the ±15-minute send windows need the 20-min cadence). */

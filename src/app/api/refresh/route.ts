@@ -1,5 +1,5 @@
 import { trackRequest, beginTail, endTail } from '@/lib/usage-meter'
-import { botGate } from '@/lib/bot-gate'
+import { botGate, isBotRequest } from '@/lib/bot-gate'
 import { NextRequest, NextResponse } from 'next/server'
 import { after } from 'next/server'
 import type { Category } from '@/lib/news-sources'
@@ -9,6 +9,7 @@ import {
   readCachedNews,
   refreshCategory,
   canRefresh,
+  isStale,
   isVirtualCategory,
 } from '@/lib/news-cache'
 import {
@@ -123,45 +124,70 @@ async function GET$(req: NextRequest) {
     ? sourcesForCountry(country)
     : []
 
-  // Rate limit (unless ?force=1).
-  if (!force && !canRefresh(category, country)) {
-    const cached = await readCachedNews(category, country)
+  const cacheLimit = isVirtualCategory(category) ? 60 : 40
+  const isMyCountry = category === 'mycountry'
+  const aggregate = async (c: Category) => {
+    if (isMyCountry) {
+      const gdeltResult = await aggregateMyCountryViaGdelt(country, cacheLimit)
+      await shortenLongTitles(gdeltResult.topics)
+      return gdeltResult
+    }
+    return aggregateCategory(c, {
+      limit: cacheLimit,
+      minCoverage: 1,
+      countrySourceIds,
+      countryCode: country,
+    })
+  }
+
+  // ── CACHE-FIRST (Dec 2026 CPU fix) ──
+  // The client's stale-feed heal fires this route whenever its payload is
+  // >10 min old. This route used to ignore the cache and run a FULL
+  // synchronous RSS/GDELT re-aggregation (~7-10s CPU) on every call — the
+  // live meter showed 19 calls / 140k cpuMs in one day and the same room
+  // (`health`) re-aggregated every ~12 minutes. Now:
+  //   - fresh cache (within the 60-min TTL) → return it instantly, no work;
+  //   - stale cache → return it instantly and refresh in after() (one room,
+  //     single-flight across instances via the news-cache claim);
+  //   - no cache (or ?force=1) → the original synchronous aggregate.
+  // Users see the same fresh feed; the heavy work runs at most once per room
+  // per TTL instead of once per visitor.
+  const cached = await readCachedNews(category, country)
+  const stale = isStale(cached, category)
+  if (cached && !force) {
+    let backgroundRefresh = false
+    if (stale && !isBotRequest(req) && canRefresh(category, country)) {
+      backgroundRefresh = true
+      beginTail('api/refresh')
+      after(async () => {
+        try {
+          await refreshCategory(category, country, aggregate)
+        } catch (err) {
+          console.warn(`[refresh] background refresh ${category}/${country} failed:`, err)
+        } finally {
+          endTail('api/refresh')
+        }
+      })
+    }
     return NextResponse.json({
       category,
       country,
       countryName,
-      topics: cached?.topics ?? [],
+      topics: (cached.topics || [])
+        .filter((t) => t.coverage >= minCoverage)
+        .slice(0, limit),
       cached: true,
-      fresh: false,
-      rateLimited: true,
-      sourceCount: cached?.sourceCount ?? 0,
-      articleCount: cached?.articleCount ?? 0,
-      fetchedAt: cached ? new Date(cached.updatedAt).toISOString() : null,
+      fresh: !stale,
+      refreshing: backgroundRefresh,
+      sourceCount: cached.sourceCount ?? 0,
+      articleCount: cached.articleCount ?? 0,
+      fetchedAt: new Date(cached.updatedAt).toISOString(),
     })
   }
 
   const t0 = Date.now()
   try {
-    // ── Use GDELT for mycountry, RSS for everything else ──
-    // This mirrors the /api/news route's aggregate() helper. Previously the
-    // refresh route always used RSS aggregateCategory even for mycountry,
-    // which produced horrid results and overwrote the good GDELT cache.
-    const cacheLimit = isVirtualCategory(category) ? 60 : 40
-    const isMyCountry = category === 'mycountry'
-
-    const fresh = await refreshCategory(category, country, async (c) => {
-      if (isMyCountry) {
-        const gdeltResult = await aggregateMyCountryViaGdelt(country, cacheLimit)
-        await shortenLongTitles(gdeltResult.topics)
-        return gdeltResult
-      }
-      return aggregateCategory(c, {
-        limit: cacheLimit,
-        minCoverage: 1,
-        countrySourceIds,
-        countryCode: country,
-      })
-    })
+    const fresh = await refreshCategory(category, country, aggregate)
     if (!fresh) {
       return NextResponse.json(
         { error: 'Refresh failed', detail: 'aggregate returned null' },
