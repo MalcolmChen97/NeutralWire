@@ -1,7 +1,6 @@
 import { trackRequest } from '@/lib/usage-meter'
 import { NextRequest, NextResponse } from 'next/server'
 import { findTopicAnywhere } from '@/lib/topic-lookup'
-import { getRequesterTier, accountForApiKey } from '@/lib/subscriptions'
 import { buildPdf } from '@/lib/pdf'
 
 export const runtime = 'nodejs'
@@ -10,16 +9,13 @@ export const revalidate = 0
 export const maxDuration = 30
 
 /**
- * GET /api/export/[topicId]?format=md|txt|json|pdf — article export (Ultra).
+ * GET /api/export/[topicId]?format=md|txt|json|pdf — article export.
  *
- * Auth: the visitor's session cookie (Ultra account) OR an Ultra API key
- * (?key=nwul_…). Produces a faithful, self-contained export of the
- * story: title, neutral summary, bias split, every source (outlet,
- * leaning, link) and a NeutralWire link — as Markdown (default),
- * plain text, JSON, or a print-ready PDF (dependency-free writer in
- * src/lib/pdf.ts). Served as a file download with a safe filename.
- *
- * Free users get a 402 with needUpgrade so the UI can open the paywall.
+ * Open to everyone (no account or plan required). Produces a faithful,
+ * self-contained export of the story: title, neutral summary, bias
+ * split, every source (outlet, leaning, link) and a NeutralWire link —
+ * as Markdown (default), plain text, JSON, or a print-ready PDF
+ * (dependency-free writer in src/lib/pdf.ts).
  */
 function toMarkdown(topicId: string, topic: TopicShape): string {
   const lines: string[] = []
@@ -104,27 +100,6 @@ async function GET$(
   const { topicId } = await ctx.params
   const formatParam = req.nextUrl.searchParams.get('format') || 'md'
   const format = ['md', 'txt', 'json', 'pdf'].includes(formatParam) ? formatParam : 'md'
-
-  // ── Ultra gate: session cookie OR API key ──
-  let unlocked = false
-  const key = req.nextUrl.searchParams.get('key') || ''
-  if (key) {
-    const account = await accountForApiKey(key)
-    unlocked = Boolean(account)
-  }
-  if (!unlocked) {
-    const requester = await getRequesterTier(req)
-    unlocked = requester.allUnlocked || requester.tier === 'ultra'
-  }
-  if (!unlocked) {
-    return NextResponse.json(
-      {
-        error: 'Exporting and downloading articles is an Ultra feature.',
-        needUpgrade: true,
-      },
-      { status: 402 },
-    )
-  }
 
   // ── Find the topic (archive + every live cache) ──
   const topic = (await findTopicAnywhere(topicId)) as TopicShape | null

@@ -8,15 +8,14 @@
  *   'original'          — the classic popups from before the behavioral
  *                         rewrite: the early install banner (3s nudge /
  *                         first story / 400px scroll, 1-hour re-ask) on the
- *                         mobile website, plus the Ko-fi donation popup in
- *                         the installed PWA (every 10 stories opened).
+ *                         mobile website.
  *
  *   'smart'             — the research-grounded system (default, live):
  *                         install sheet that only asks at peak-motivation
  *                         moments (finished story, voted, 2–3 stories
  *                         opened, 75s engaged) with the phone home-screen
  *                         mock + honest social proof; inside the PWA, a
- *                         milestone celebration replaces the donate popup.
+ *                         milestone celebration.
  *
  *   'smart-firstvisit'  — the smart system, but a brand-new visitor's
  *                         VERY FIRST visit still shows the classic install

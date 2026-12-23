@@ -23,10 +23,6 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { PremiumDiamond } from '@/components/premium-ui'
 import {
-  useSubscription,
-  openUpgradeDialog,
-} from '@/lib/subscription-client'
-import {
   getCustomTopics,
   addCustomTopic,
   removeCustomTopic,
@@ -48,7 +44,6 @@ interface BrowseResponse {
 }
 
 export function SubtopicPicker({ onClose }: { onClose: () => void }) {
-  const sub = useSubscription()
   const [query, setQuery] = React.useState('')
   const [hits, setHits] = React.useState<CatalogTopic[] | null>(null)
   const [browse, setBrowse] = React.useState<BrowseResponse | null>(null)
@@ -56,8 +51,6 @@ export function SubtopicPicker({ onClose }: { onClose: () => void }) {
   const [mine, setMine] = React.useState<CustomTopicRef[]>([])
   const [creating, setCreating] = React.useState(false)
   const [createMsg, setCreateMsg] = React.useState<{ ok: boolean; text: string } | null>(null)
-
-  const unlocked = sub.model === 'donation' || sub.model === 'free' || sub.entitlements.customSubtopics
 
   // Load my topics + browse catalog on open.
   React.useEffect(() => {
@@ -104,10 +97,6 @@ export function SubtopicPicker({ onClose }: { onClose: () => void }) {
   const addedIds = new Set(mine.map((t) => t.id))
 
   const toggleTopic = async (topic: CatalogTopic) => {
-    if (!unlocked) {
-      openUpgradeDialog('customSubtopics')
-      return
-    }
     if (addedIds.has(topic.id)) {
       removeCustomTopic(topic.id)
       setMine(getCustomTopics())
@@ -124,10 +113,6 @@ export function SubtopicPicker({ onClose }: { onClose: () => void }) {
   const createWithAI = async () => {
     const name = query.trim()
     if (!name || name.length < 2 || creating) return
-    if (!unlocked) {
-      openUpgradeDialog('customSubtopics')
-      return
-    }
     setCreating(true)
     setCreateMsg(null)
     try {
@@ -142,12 +127,7 @@ export function SubtopicPicker({ onClose }: { onClose: () => void }) {
         topic?: CatalogTopic
         topics?: number
         error?: string
-        needUpgrade?: boolean
         hint?: string
-      }
-      if (res.status === 402 || data.needUpgrade) {
-        openUpgradeDialog('customSubtopics')
-        return
       }
       if (!res.ok || !data.topic) {
         setCreateMsg({ ok: false, text: data.error || 'Creation failed — try again.' })
@@ -333,7 +313,7 @@ export function SubtopicPicker({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Messages + footer */}
-        {(createMsg || !unlocked) && (
+        {createMsg && (
           <div className="border-t p-3">
             {createMsg ? (
               <div
@@ -351,19 +331,7 @@ export function SubtopicPicker({ onClose }: { onClose: () => void }) {
                 )}
                 {createMsg.text}
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => openUpgradeDialog('customSubtopics')}
-                className="flex w-full items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-left text-xs"
-              >
-                <PremiumDiamond className="h-3.5 w-3.5 shrink-0" />
-                <span className="flex-1">
-                  Custom subtopics are Premium — browse is free, adding needs{' '}
-                  <b>{sub.pricing.premium.display}/month</b>.
-                </span>
-              </button>
-            )}
+            ) : null}
           </div>
         )}
       </motion.div>

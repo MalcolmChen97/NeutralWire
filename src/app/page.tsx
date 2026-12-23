@@ -23,9 +23,7 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 // ── Server-rendered feature flags ──────────────────────────────────
-// The ten SSR flags (subtopic-nav design, popup system, videoWatch,
-// videoPreview, milestoneDonate, meshRelay, userCron, notifRaiseFix,
-// smartPersonalization, monetizationModel) are read in ONE place now:
+// The SSR flags are read in one place now:
 // src/lib/home-flags.ts — shared with the ISR /home variant so the two
 // variants can never drift (same defaults, same 5s memos). See the
 // comments there for the no-flash rationale.
@@ -134,12 +132,10 @@ export default async function Page() {
         <PageClient
           initialSubtopicNav={initialSubtopicNav}
           popupSystem={flags.popupSystem}
-          milestoneDonate={flags.milestoneDonate}
           meshRelay={flags.meshRelay}
           userCron={flags.userCron}
           notifRaiseFix={flags.notifRaiseFix}
           smartPersonalization={flags.smartPersonalization}
-          monetizationModel={flags.monetizationModel}
         />
       </VideoPreviewProvider>
     </VideoWatchProvider>

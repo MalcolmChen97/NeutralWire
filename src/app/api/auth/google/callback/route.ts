@@ -55,7 +55,7 @@ async function GET$(req: NextRequest) {
   const { clientId, clientSecret } = googleOAuthConfig()
   const code = req.nextUrl.searchParams.get('code') || ''
   const state = req.nextUrl.searchParams.get('state') || ''
-  const [deviceId = '', tier = 'premium'] = state.split('|')
+  const deviceId = state
 
   const homeWith = (params: string) =>
     NextResponse.redirect(`${req.nextUrl.origin}/${params}`)
@@ -97,7 +97,7 @@ async function GET$(req: NextRequest) {
     )
 
     const sessionToken = await createSession(accountId)
-    const res = NextResponse.redirect(`${req.nextUrl.origin}/?social=google&tier=${tier}`)
+    const res = NextResponse.redirect(`${req.nextUrl.origin}/?social=google`)
     return setSessionCookie(res, sessionToken)
   } catch (err) {
     console.warn('[auth/google] callback error:', err)

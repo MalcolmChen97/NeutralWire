@@ -42,13 +42,10 @@ import {
   Eraser,
   FlaskConical,
   Play,
-  Heart,
   Bug,
   Network,
   Timer,
   Rocket,
-  Gem,
-  Crown,
   Search,
   X,
 } from 'lucide-react'
@@ -678,13 +675,13 @@ export default function DebugPage() {
     {
       id: 'smart',
       name: 'Smart system',
-      desc: 'The behavioral engine (live default): install sheet asks only at peak moments — finished story, voted, 2–3 stories opened — with the phone mock + real social proof. Inside the PWA: milestone celebrations, never a donate popup.',
+      desc: 'The behavioral engine (live default): install sheet asks only at peak moments — finished story, voted, 2–3 stories opened — with the phone mock + real social proof. Inside the PWA: milestone celebrations only.',
       icon: <Sparkles className="h-4 w-4" />,
     },
     {
       id: 'original',
       name: 'Original popups',
-      desc: 'The classic system from before: install banner appears early (3s nudge on Samsung/iOS, first story, 400px scroll) with a 1-hour re-ask, and the installed PWA shows the Ko-fi donation popup every 10 stories.',
+      desc: 'The classic system from before: install banner appears early (3s nudge on Samsung/iOS, first story, 400px scroll) with a 1-hour re-ask, and the installed PWA shows no milestone popup.',
       icon: <History className="h-4 w-4" />,
     },
     {
@@ -722,13 +719,6 @@ export default function DebugPage() {
   const [videoPreview, setVideoPreview] = React.useState<boolean | null>(null)
   const [videoPreviewFlipping, setVideoPreviewFlipping] = React.useState(false)
   const [videoPreviewResult, setVideoPreviewResult] = React.useState<string | null>(null)
-  // Milestone-popup body flag — the donate message (default) vs the
-  // original celebration-only version (user: "make it so it says If you
-  // love NeutralWire's free mission, Please Donate, which is switchable
-  // to your original version from /debug experimental").
-  const [milestoneDonate, setMilestoneDonate] = React.useState<boolean | null>(null)
-  const [milestoneDonateFlipping, setMilestoneDonateFlipping] = React.useState(false)
-  const [milestoneDonateResult, setMilestoneDonateResult] = React.useState<string | null>(null)
   // Mesh experimental features (both default ON per the user's spec):
   //   meshRelay → P2P news relay between visitors (WebRTC + signed manifests)
   //   userCron  → visitors drive the refresh/notify cron schedule via leases
@@ -745,22 +735,6 @@ export default function DebugPage() {
   const [smartPersonalization, setSmartPersonalization] = React.useState<boolean | null>(null)
   const [smartPersonalizationFlipping, setSmartPersonalizationFlipping] = React.useState(false)
   const [smartPersonalizationResult, setSmartPersonalizationResult] = React.useState<string | null>(null)
-
-  // ── Monetization model (subscription tiers vs the original donations) ──
-  const [monetizationModel, setMonetizationModel] = React.useState<'subscription' | 'donation' | 'free' | null>(null)
-  const [monetizationFlipping, setMonetizationFlipping] = React.useState(false)
-  const [monetizationResult, setMonetizationResult] = React.useState<string | null>(null)
-
-  // ── Subscription Manager (grant/remove premium by guest code) ──
-  const [subIdentifier, setSubIdentifier] = React.useState('')
-  const [subLookup, setSubLookup] = React.useState<{
-    kind: string
-    label: string
-    currentTier?: string
-    email?: string | null
-  } | null>(null)
-  const [subBusy, setSubBusy] = React.useState(false)
-  const [subResult, setSubResult] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     fetch('/api/flags')
@@ -779,17 +753,9 @@ export default function DebugPage() {
         setNotifRaiseFix(d?.notifRaiseFix !== false)
         setVideoWatch(d?.videoWatch !== false)
         setVideoPreview(d?.videoPreview === true)
-        setMilestoneDonate(d?.milestoneDonate !== false)
         setMeshRelay(d?.meshRelay !== false)
         setUserCron(d?.userCron !== false)
         setSmartPersonalization(d?.smartPersonalization !== false)
-        setMonetizationModel(
-          d?.monetizationModel === 'donation'
-            ? 'donation'
-            : d?.monetizationModel === 'free'
-              ? 'free'
-              : 'subscription',
-        )
       })
       .catch(() => {
         setNavMode('cards')
@@ -798,17 +764,15 @@ export default function DebugPage() {
         setNotifRaiseFix(true)
         setVideoWatch(true)
         setVideoPreview(false)
-        setMilestoneDonate(true)
         setMeshRelay(true)
         setUserCron(true)
         setSmartPersonalization(true)
-        setMonetizationModel('subscription')
       })
   }, [])
 
   /** POST one boolean flag (shared by the experimental switches). */
   const flipBooleanFlag = async (
-    flag: 'notifLike' | 'notifRaiseFix' | 'videoWatch' | 'videoPreview' | 'milestoneDonate' | 'meshRelay' | 'userCron' | 'smartPersonalization',
+    flag: 'notifLike' | 'notifRaiseFix' | 'videoWatch' | 'videoPreview' | 'meshRelay' | 'userCron' | 'smartPersonalization',
     value: boolean,
   ): Promise<boolean> => {
     if (!passwordRef.current) return false
@@ -821,87 +785,6 @@ export default function DebugPage() {
       return res.ok
     } catch {
       return false
-    }
-  }
-
-  /** Switch the WHOLE SITE between the subscription tier model, the
-   *  original donation model, and the completely-free mode (the
-   *  monetization master switch). */
-  const setMonetization = async (model: 'subscription' | 'donation' | 'free') => {
-    if (!passwordRef.current || monetizationFlipping) return
-    setMonetizationFlipping(true)
-    setMonetizationResult(null)
-    try {
-      const res = await fetch('/api/flags', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: passwordRef.current, monetizationModel: model }),
-      })
-      if (res.ok) {
-        setMonetizationModel(model)
-        setMonetizationResult(
-          model === 'donation'
-            ? 'Donation model LIVE for everyone on their next page load — the classic Ko-fi site, all premium gates open.'
-            : model === 'free'
-              ? 'Completely-free mode LIVE for everyone on their next page load — every premium feature open, the donation system hidden, export/API still Ultra.'
-              : 'Subscription model LIVE for everyone on their next page load — premium gates on, donation popups stood down.',
-        )
-      } else {
-        setMonetizationResult('Flip failed — check the admin password.')
-      }
-    } catch {
-      setMonetizationResult('Network error — try again.')
-    } finally {
-      setMonetizationFlipping(false)
-    }
-  }
-
-  /** Subscription Manager: lookup / grant / remove a user's tier by guest
-   *  code, device id or email (the testing back door). */
-  const subManagerAction = async (
-    action: 'lookup' | 'set',
-    tier?: 'free' | 'premium' | 'ultra',
-  ) => {
-    if (!passwordRef.current || subBusy || !subIdentifier.trim()) return
-    setSubBusy(true)
-    setSubResult(null)
-    try {
-      const res = await fetch('/api/debug/subscription', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          password: passwordRef.current,
-          identifier: subIdentifier.trim(),
-          ...(action === 'lookup' ? { action: 'lookup' } : { tier: tier || 'premium' }),
-        }),
-      })
-      const data = (await res.json()) as {
-        ok?: boolean
-        error?: string
-        lookup?: { kind: string; label: string; currentTier?: string; email?: string | null }
-        target?: { kind: string; label: string; currentTier?: string; email?: string | null }
-        tier?: string
-      }
-      if (!res.ok || !data.ok) {
-        setSubResult(data.error || 'Request failed.')
-        setSubLookup(null)
-        return
-      }
-      if (action === 'lookup') {
-        setSubLookup(data.lookup || null)
-        setSubResult(null)
-      } else {
-        setSubLookup(data.target || null)
-        setSubResult(
-          `Done — ${data.target?.label || subIdentifier.trim()} is now ${
-            data.tier === 'free' ? 'FREE (subscription removed)' : String(data.tier).toUpperCase()
-          }. They'll see it on their next page load.`
-        )
-      }
-    } catch {
-      setSubResult('Network error — try again.')
-    } finally {
-      setSubBusy(false)
     }
   }
 
@@ -1704,7 +1587,7 @@ export default function DebugPage() {
 
         {/* ── Popup System ──
             Switch the WHOLE site between the original popup system
-            (early install banner + PWA donate popup), the research-timed
+            (early install banner), the research-timed
             behavioral engine, and the hybrid (smart + first-visit popup). */}
         <Card id="popup-system" className="mb-6 scroll-mt-20 p-4 md:p-6">
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -1716,7 +1599,7 @@ export default function DebugPage() {
           </div>
           <p className="mb-3 text-sm text-muted-foreground">
             Which popup system the whole site runs — the install prompt on the
-            mobile website AND the donate/celebration moment inside the PWA,
+            mobile website AND the celebration moment inside the PWA,
             switched together. Stored like the header-style flag (Firebase),
             rendered server-side; <strong>refresh the homepage after
             switching</strong> to see it. Use the reset button below to wipe
@@ -1785,204 +1668,6 @@ export default function DebugPage() {
           </div>
         </Card>
 
-        {/* ── Monetization Model ──
-            THE master switch: subscription tiers (premium/ultra gates live,
-            donation popups stood down) vs the ORIGINAL donation model
-            (Ko-fi popups, every gate open). Flips the whole site back and
-            forth in one click. */}
-        <Card id="monetization" className="mb-6 scroll-mt-20 p-4 md:p-6">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Gem className="h-5 w-5 text-amber-500" />
-            <h2 className="text-base font-bold">Monetization Model</h2>
-            <span className="ml-auto text-xs text-muted-foreground">
-              Subscription tiers ↔ the original donation site
-            </span>
-          </div>
-          <p className="mb-4 text-sm text-muted-foreground">
-            <strong>Subscription</strong> runs the tier model: free keeps the full classic
-            experience, while Premium (£3/$3/€3) unlocks custom subtopics, archive search,
-            the email digest, gradient themes and personal flags, and Ultra
-            (£20/$20/€20) adds API access + article export. <strong>Donation</strong>{" "}
-            flips the whole site back to the original Ko-fi model — every premium gate
-            stands down. <strong>Free</strong> unlocks every premium feature for everyone
-            and stands the donation system down everywhere (no Ko-fi, no donate asks,
-            no upsells) — only article export &amp; API access stay Ultra-gated.
-            Applies to all users on their next page load.
-          </p>
-          <div className="grid max-w-4xl grid-cols-1 gap-3 sm:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => setMonetization('subscription')}
-              disabled={monetizationFlipping || monetizationModel === null}
-              className={cn(
-                'flex flex-col items-start gap-1.5 rounded-xl border-2 p-3.5 text-left transition-colors disabled:opacity-60',
-                monetizationModel === 'subscription'
-                  ? 'border-amber-500 bg-amber-500/10'
-                  : 'border-border hover:bg-muted/50',
-              )}
-            >
-              <span className="flex items-center gap-2 text-sm font-bold">
-                <Gem className="h-4 w-4 text-amber-500" />
-                Subscription tiers
-                {monetizationModel === 'subscription' && (
-                  <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-background">
-                    Live
-                  </span>
-                )}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                Premium £3/$3/€3 · Ultra £20/$20/€20 · gated features · no donate popups
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMonetization('donation')}
-              disabled={monetizationFlipping || monetizationModel === null}
-              className={cn(
-                'flex flex-col items-start gap-1.5 rounded-xl border-2 p-3.5 text-left transition-colors disabled:opacity-60',
-                monetizationModel === 'donation'
-                  ? 'border-foreground bg-muted'
-                  : 'border-border hover:bg-muted/50',
-              )}
-            >
-              <span className="flex items-center gap-2 text-sm font-bold">
-                <Heart className="h-4 w-4 fill-pink-400 text-pink-500" />
-                Original donations
-                {monetizationModel === 'donation' && (
-                  <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-background">
-                    Live
-                  </span>
-                )}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                The classic Ko-fi site — everything unlocked for everyone
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMonetization('free')}
-              disabled={monetizationFlipping || monetizationModel === null}
-              className={cn(
-                'flex flex-col items-start gap-1.5 rounded-xl border-2 p-3.5 text-left transition-colors disabled:opacity-60',
-                monetizationModel === 'free'
-                  ? 'border-emerald-500 bg-emerald-500/10'
-                  : 'border-border hover:bg-muted/50',
-              )}
-            >
-              <span className="flex items-center gap-2 text-sm font-bold">
-                <Sparkles className="h-4 w-4 text-emerald-500" />
-                Completely free
-                {monetizationModel === 'free' && (
-                  <span className="rounded-full bg-foreground px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-background">
-                    Live
-                  </span>
-                )}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                Every feature free for everyone · no donations anywhere · export stays Ultra
-              </span>
-            </button>
-          </div>
-          {monetizationFlipping && (
-            <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Switching for all users…
-            </p>
-          )}
-          {monetizationResult && (
-            <p className="mt-3 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-              {monetizationResult}
-            </p>
-          )}
-        </Card>
-
-        {/* ── Subscription Manager ──
-            Give/remove someone's premium (mainly for testing): paste their
-            guest code (the one in their Account page), a device id or an
-            account email, look them up, then grant or remove. */}
-        <Card id="subscription-manager" className="mb-6 scroll-mt-20 p-4 md:p-6">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Crown className="h-5 w-5 text-amber-500" />
-            <h2 className="text-base font-bold">Subscription Manager</h2>
-            <span className="ml-auto text-xs text-muted-foreground">
-              Give / remove someone's Premium — testing
-            </span>
-          </div>
-          <p className="mb-4 text-sm text-muted-foreground">
-            Enter their <strong>guest code</strong> (the referral code shown in their
-            Account page — 6 digits, or alphanumeric once the code space overflows), a
-            device id (<code>d_…</code>) or an account email. Lookup shows who it
-            resolves to; the buttons grant or remove instantly (their next page load
-            picks it up). Guest-code grants work even for logged-out users.
-          </p>
-          <div className="flex max-w-2xl flex-col gap-2 sm:flex-row">
-            <Input
-              value={subIdentifier}
-              onChange={(e) => {
-                setSubIdentifier(e.target.value)
-                setSubLookup(null)
-                setSubResult(null)
-              }}
-              placeholder="Guest code (e.g. 482913) · device id · email"
-              className="flex-1"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') subManagerAction('lookup')
-              }}
-            />
-            <Button
-              variant="outline"
-              onClick={() => subManagerAction('lookup')}
-              disabled={subBusy || !subIdentifier.trim()}
-              className="gap-2"
-            >
-              {subBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              Lookup
-            </Button>
-          </div>
-          {subLookup && (
-            <div className="mt-3 max-w-2xl rounded-lg border bg-muted/40 px-3 py-2 text-xs">
-              <div className="font-semibold">{subLookup.label}</div>
-              <div className="mt-0.5 text-muted-foreground">
-                Resolved via {subLookup.kind}
-                {subLookup.email ? ` · account ${subLookup.email}` : ''}
-                {' · current tier: '}
-                <strong className="text-foreground">{(subLookup.currentTier || 'free').toUpperCase()}</strong>
-              </div>
-            </div>
-          )}
-          <div className="mt-3 flex max-w-2xl flex-wrap gap-2">
-            <Button
-              onClick={() => subManagerAction('set', 'premium')}
-              disabled={subBusy || !subIdentifier.trim()}
-              className="gap-2"
-            >
-              <Gem className="h-4 w-4" />
-              Grant Premium
-            </Button>
-            <Button
-              onClick={() => subManagerAction('set', 'ultra')}
-              disabled={subBusy || !subIdentifier.trim()}
-              className="gap-2"
-            >
-              <Crown className="h-4 w-4" />
-              Grant Ultra
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => subManagerAction('set', 'free')}
-              disabled={subBusy || !subIdentifier.trim()}
-              className="gap-2"
-            >
-              <X className="h-4 w-4" />
-              Remove subscription
-            </Button>
-          </div>
-          {subResult && (
-            <p className="mt-3 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-              {subResult}
-            </p>
-          )}
-        </Card>
-
         {/* ── Feature Toggles ──
             The newer features, each removable in one click if it doesn't earn
             its place: the notification Like button, the video Watch button
@@ -1998,9 +1683,8 @@ export default function DebugPage() {
           <p className="mb-4 text-sm text-muted-foreground">
             Like + the notification app-raise fix + Watch + the top-story
             video preview are live for every visitor right now, and the
-            milestone popup carries the donate message. Each switch applies
-            instantly for new notifications / new page loads — no redeploy
-            needed. Flip them back the same way.
+            Each switch applies instantly for new notifications / new page
+            loads — no redeploy needed. Flip them back the same way.
           </p>
 
           <div className="grid max-w-3xl gap-3">
@@ -2418,90 +2102,6 @@ export default function DebugPage() {
                   'Turn off'
                 ) : (
                   'Turn on'
-                )}
-              </Button>
-            </div>
-
-            {/* ── Milestone popup: donate version vs original ── */}
-            <div
-              className={cn(
-                'flex items-start gap-3 rounded-xl border-2 p-4 transition-colors',
-                milestoneDonate === false ? 'border-border opacity-70' : 'border-border bg-muted/40',
-              )}
-            >
-              <span
-                className={cn(
-                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                  milestoneDonate ? 'bg-red-500/15 text-red-500' : 'bg-muted text-muted-foreground',
-                )}
-              >
-                <Heart className="h-4.5 w-4.5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold">Milestone popup: donate version</span>
-                  {milestoneDonate !== null && (
-                    <span
-                      className={cn(
-                        'rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide',
-                        milestoneDonate
-                          ? 'bg-emerald-500 text-white'
-                          : 'bg-muted-foreground/20 text-muted-foreground',
-                      )}
-                    >
-                      {milestoneDonate ? 'Donate' : 'Original'}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  Inside the installed PWA, the stories-read milestone popup
-                  carries the body <b>"If you love NeutralWire's free
-                  mission, Please Donate"</b> with a real Donate-on-Ko-fi
-                  button (this switch ON — the default). Flip it OFF to
-                  return to the ORIGINAL celebration-only version: next-
-                  milestone progress bar, the community love counter and
-                  the share-the-balance button, with no donation ask
-                  (the behavioral design that never ended a happy reading
-                  session on an ask — the Ko-fi card stayed in Account →
-                  Support). Refresh the PWA after switching; the next
-                  milestone crossed shows the new body.
-                </p>
-                {milestoneDonateResult && (
-                  <p className="mt-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                    {milestoneDonateResult}
-                  </p>
-                )}
-              </div>
-              <Button
-                variant={milestoneDonate ? 'destructive' : 'default'}
-                size="sm"
-                disabled={milestoneDonateFlipping || milestoneDonate === null}
-                onClick={async () => {
-                  if (milestoneDonateFlipping || milestoneDonate === null) return
-                  setMilestoneDonateFlipping(true)
-                  setMilestoneDonateResult(null)
-                  const next = !milestoneDonate
-                  const ok = await flipBooleanFlag('milestoneDonate', next)
-                  if (ok) {
-                    setMilestoneDonate(next)
-                    setMilestoneDonateResult(
-                      next
-                        ? '✓ Donate version — the next milestone popup asks for support'
-                        : '✓ Original version — celebration only, no donate ask',
-                    )
-                  } else {
-                    setMilestoneDonateResult('Failed to update (check password)')
-                  }
-                  setMilestoneDonateFlipping(false)
-                }}
-                className="shrink-0"
-              >
-                {milestoneDonateFlipping ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : milestoneDonate ? (
-                  'Use original'
-                ) : (
-                  'Use donate'
                 )}
               </Button>
             </div>

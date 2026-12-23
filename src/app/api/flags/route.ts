@@ -17,9 +17,9 @@ export const maxDuration = 15
 /**
  * Server-side feature flags (stored in Firebase under featureFlags/<name>).
  *
- * GET  /api/flags   → { subtopicNav, popupSystem, notifLike, notifRaiseFix, videoWatch, videoPreview, milestoneDonate, meshRelay, userCron, monetizationModel }   (public)
+ * GET  /api/flags   → { subtopicNav, popupSystem, notifLike, notifRaiseFix, videoWatch, videoPreview, meshRelay, userCron, smartPersonalization }   (public)
  * POST /api/flags   → set flag(s) for ALL users (password-protected)
- *       body: { password, subtopicNav?, popupSystem?, notifLike?, notifRaiseFix?, videoWatch?, videoPreview?, milestoneDonate?, meshRelay?, userCron?, monetizationModel? }
+ *       body: { password, subtopicNav?, popupSystem?, notifLike?, notifRaiseFix?, videoWatch?, videoPreview?, meshRelay?, userCron?, smartPersonalization? }
  *       — send one or more.
  *
  * Managed flags:
@@ -38,9 +38,8 @@ export const maxDuration = 15
  *   - popupSystem: which popup system the whole site runs — flipped from
  *       /debug to A/B the behavioral rewrite against the original popups.
  *       'smart'            → research-timed install sheet + milestone
- *                            celebrations (no donate popup) — DEFAULT
- *       'original'         → the classic install banner (1h re-ask) +
- *                            the Ko-fi donation popup in the PWA
+ *                            celebrations — DEFAULT
+ *       'original'         → the classic install banner (1h re-ask)
  *       'smart-firstvisit' → the smart system, but brand-new visitors
  *                            still see the classic install popup on
  *                            their very first visit
@@ -79,15 +78,6 @@ export const maxDuration = 15
  *       inside its image ~0.8s after it has been on screen. Flipped on
  *       from /debug → live for every visitor on the next page load.
  *
- *   - milestoneDonate (boolean, default TRUE): which body the PWA's
- *       milestone popup carries after "N stories read" — the user-facing
- *       ask "If you love NeutralWire's free mission, Please Donate" + a
- *       real Donate-on-Ko-fi button (true, the default), or the ORIGINAL
- *       celebration-only version (progress bar + community love +
- *       share; false). Only affects the smart popup modes — the
- *       'original' popupSystem already brings back the classic Ko-fi
- *       donate popup.
- *
  *   - meshRelay (boolean, default TRUE): the experimental P2P news
  *       relay. Visitors in the same feed room (same category + country)
  *       serve each other the news over WebRTC data channels — one relay
@@ -112,20 +102,6 @@ export const maxDuration = 15
  * values server-side on load (page.tsx SSR) so a flip propagates on the
  * next page load with no wrong-design flash.
  *
- *   - monetizationModel: 'subscription' | 'donation' | 'free' — THE MONETIZATION
- *       SWITCH. 'subscription' (default) runs the tier model: free tier
- *       keeps the full classic experience (aggregation, bias bar, full
- *       articles, sources, PWA) while premium/ultra gates (custom
- *       subtopics, archive search >3mo, email digest, gradient themes,
- *       personal flags, API/export) are enforced. 'donation' flips the
- *       whole site back to the ORIGINAL Ko-fi donation model — every
- *       premium gate stands down and the classic donate popups return.
- *       'free' (the completely-free mode) unlocks every premium feature
- *       for everyone AND stands the donation system down everywhere —
- *       no Ko-fi popups, no donate asks, no upsells — while article
- *       export + API access stay Ultra-gated. Flipped from /debug →
- *       next page load applies to every visitor.
- *
  * AUTH for POST: same password gate as the analytics endpoints — SHA-256
  * hash comparison, timing-safe.
  */
@@ -147,10 +123,8 @@ const NOTIF_LIKE_FLAG_PATH = 'featureFlags/notifLike'
 const NOTIF_RAISE_FIX_FLAG_PATH = 'featureFlags/notifRaiseFix'
 const VIDEO_FLAG_PATH = 'featureFlags/videoWatch'
 const VIDEO_PREVIEW_FLAG_PATH = 'featureFlags/videoPreview'
-const MILESTONE_DONATE_FLAG_PATH = 'featureFlags/milestoneDonate'
 const MESH_RELAY_FLAG_PATH = 'featureFlags/meshRelay'
 const USER_CRON_FLAG_PATH = 'featureFlags/userCron'
-const MONETIZATION_MODEL_FLAG_PATH = 'featureFlags/monetizationModel'
 const SMART_PERSONALIZATION_FLAG_PATH = 'featureFlags/smartPersonalization'
 
 // Per-instance memos (10s) — bound Firebase reads when many clients hit
@@ -161,10 +135,8 @@ let notifLikeMemo: { value: boolean; ts: number } | null = null
 let notifRaiseFixMemo: { value: boolean; ts: number } | null = null
 let videoMemo: { value: boolean; ts: number } | null = null
 let videoPreviewMemo: { value: boolean; ts: number } | null = null
-let milestoneDonateMemo: { value: boolean; ts: number } | null = null
 let meshRelayMemo: { value: boolean; ts: number } | null = null
 let userCronMemo: { value: boolean; ts: number } | null = null
-let monetizationMemo: { value: 'subscription' | 'donation' | 'free'; ts: number } | null = null
 let smartPersonalizationMemo: { value: boolean; ts: number } | null = null
 const MEMO_TTL_MS = 10 * 1000
 
@@ -202,7 +174,7 @@ function normalizeBooleanFlag(v: unknown, fallback: boolean): boolean {
 async function GET$() {
   // All flags are fetched in parallel — one cold instance pays the
   // RTDB reads at most, then all answers are memoized together.
-  const [navResult, popupResult, notifLikeResult, notifRaiseFixResult, videoResult, videoPreviewResult, milestoneDonateResult, meshRelayResult, userCronResult, monetizationResult, smartPersonalizationResult] = await Promise.allSettled([
+  const [navResult, popupResult, notifLikeResult, notifRaiseFixResult, videoResult, videoPreviewResult, meshRelayResult, userCronResult, smartPersonalizationResult] = await Promise.allSettled([
     (async () => {
       if (navMemo && Date.now() - navMemo.ts < MEMO_TTL_MS) return navMemo.value
       const stored = await firebaseRead<string>(NAV_FLAG_PATH)
@@ -249,15 +221,6 @@ async function GET$() {
       return value
     })(),
     (async () => {
-      if (milestoneDonateMemo && Date.now() - milestoneDonateMemo.ts < MEMO_TTL_MS) return milestoneDonateMemo.value
-      const stored = await firebaseRead<boolean>(MILESTONE_DONATE_FLAG_PATH)
-      // DEFAULT ON — the donate message is the live version (user spec);
-      // an explicit false restores the original celebration-only popup.
-      const value = normalizeBooleanFlag(stored, true)
-      milestoneDonateMemo = { value, ts: Date.now() }
-      return value
-    })(),
-    (async () => {
       if (meshRelayMemo && Date.now() - meshRelayMemo.ts < MEMO_TTL_MS) return meshRelayMemo.value
       const stored = await firebaseRead<boolean>(MESH_RELAY_FLAG_PATH)
       // DEFAULT ON — the user asked for the experiment live by default;
@@ -273,24 +236,6 @@ async function GET$() {
       // an explicit false pauses client-driven triggering.
       const value = normalizeBooleanFlag(stored, true)
       userCronMemo = { value, ts: Date.now() }
-      return value
-    })(),
-    (async () => {
-      if (monetizationMemo && Date.now() - monetizationMemo.ts < MEMO_TTL_MS) return monetizationMemo.value
-      const stored = await firebaseRead<string>(MONETIZATION_MODEL_FLAG_PATH)
-      // DEFAULT SUBSCRIPTION — the tier model is the live experience;
-      // 'donation' flips back to the classic Ko-fi site; 'free' is the
-      // completely-free mode (all premium features open, no donations,
-      // export/API still Ultra).
-      // NOTE: this entry MUST end with `})(),` — for its whole life it
-      // ended with `}),` (a dead, never-invoked function expression in
-      // the array), so allSettled fulfilled with the function object and
-      // JSON.stringify dropped the key: /api/flags NEVER returned
-      // monetizationModel and the /debug board always showed the model
-      // as 'subscription' no matter what was flipped.
-      const value =
-        stored === 'donation' ? 'donation' : stored === 'free' ? 'free' : 'subscription'
-      monetizationMemo = { value, ts: Date.now() }
       return value
     })(),
     (async () => {
@@ -329,16 +274,10 @@ async function GET$() {
       videoWatch: videoResult.status === 'fulfilled' ? videoResult.value : true,
       videoPreview:
         videoPreviewResult.status === 'fulfilled' ? videoPreviewResult.value : false,
-      milestoneDonate:
-        milestoneDonateResult.status === 'fulfilled' ? milestoneDonateResult.value : true,
       meshRelay:
         meshRelayResult.status === 'fulfilled' ? meshRelayResult.value : true,
       userCron:
         userCronResult.status === 'fulfilled' ? userCronResult.value : true,
-      monetizationModel:
-        monetizationResult.status === 'fulfilled'
-          ? monetizationResult.value
-          : 'subscription',
     },
     {
       headers: {
@@ -358,10 +297,8 @@ async function POST$(req: NextRequest) {
     smartPersonalization?: boolean | string
     videoWatch?: boolean | string
     videoPreview?: boolean | string
-    milestoneDonate?: boolean | string
     meshRelay?: boolean | string
     userCron?: boolean | string
-    monetizationModel?: string
   }
   try {
     body = await req.json()
@@ -380,15 +317,13 @@ async function POST$(req: NextRequest) {
   const wantsSmartPersonalization = body.smartPersonalization !== undefined
   const wantsVideo = body.videoWatch !== undefined
   const wantsVideoPreview = body.videoPreview !== undefined
-  const wantsMilestoneDonate = body.milestoneDonate !== undefined
   const wantsMeshRelay = body.meshRelay !== undefined
   const wantsUserCron = body.userCron !== undefined
-  const wantsMonetization = body.monetizationModel !== undefined
-  if (!wantsNav && !wantsPopup && !wantsNotifLike && !wantsNotifRaiseFix && !wantsVideo && !wantsVideoPreview && !wantsMilestoneDonate && !wantsMeshRelay && !wantsUserCron && !wantsMonetization) {
+  if (!wantsNav && !wantsPopup && !wantsNotifLike && !wantsNotifRaiseFix && !wantsVideo && !wantsVideoPreview && !wantsMeshRelay && !wantsUserCron) {
     return NextResponse.json(
       {
         error:
-          'Provide subtopicNav, popupSystem, notifLike, notifRaiseFix, videoWatch, videoPreview, milestoneDonate, meshRelay, userCron and/or monetizationModel to set',
+          'Provide subtopicNav, popupSystem, notifLike, notifRaiseFix, videoWatch, videoPreview, meshRelay and/or userCron to set',
       },
       { status: 400 },
     )
@@ -406,13 +341,6 @@ async function POST$(req: NextRequest) {
       { status: 400 },
     )
   }
-  if (wantsMonetization && body.monetizationModel !== 'donation' && body.monetizationModel !== 'subscription' && body.monetizationModel !== 'free') {
-    return NextResponse.json(
-      { error: 'monetizationModel must be donation, subscription or free' },
-      { status: 400 },
-    )
-  }
-
   // Write whichever flags were provided (independent failures).
   if (wantsNav) {
     const ok = await firebaseWrite(NAV_FLAG_PATH, body.subtopicNav!)
@@ -482,16 +410,6 @@ async function POST$(req: NextRequest) {
     console.log(`[flags] videoPreview set to '${videoPreview}' (applies to ALL users)`)
   }
 
-  if (wantsMilestoneDonate) {
-    const milestoneDonate = normalizeBooleanFlag(body.milestoneDonate, true)
-    const ok = await firebaseWrite(MILESTONE_DONATE_FLAG_PATH, milestoneDonate)
-    if (!ok) {
-      return NextResponse.json({ error: 'Firebase write failed (milestoneDonate)' }, { status: 500 })
-    }
-    milestoneDonateMemo = { value: milestoneDonate, ts: Date.now() }
-    console.log(`[flags] milestoneDonate set to '${milestoneDonate}' (applies to ALL users)`)
-  }
-
   if (wantsMeshRelay) {
     const meshRelay = normalizeBooleanFlag(body.meshRelay, true)
     const ok = await firebaseWrite(MESH_RELAY_FLAG_PATH, meshRelay)
@@ -512,21 +430,6 @@ async function POST$(req: NextRequest) {
     console.log(`[flags] userCron set to '${userCron}' (applies to ALL users)`)
   }
 
-  if (wantsMonetization) {
-    const monetizationModel =
-      body.monetizationModel === 'donation'
-        ? 'donation'
-        : body.monetizationModel === 'free'
-          ? 'free'
-          : 'subscription'
-    const ok = await firebaseWrite(MONETIZATION_MODEL_FLAG_PATH, monetizationModel)
-    if (!ok) {
-      return NextResponse.json({ error: 'Firebase write failed (monetizationModel)' }, { status: 500 })
-    }
-    monetizationMemo = { value: monetizationModel, ts: Date.now() }
-    console.log(`[flags] monetizationModel set to '${monetizationModel}' (applies to ALL users)`)
-  }
-
   return NextResponse.json({
     ok: true,
     ...(wantsNav ? { subtopicNav: body.subtopicNav } : {}),
@@ -535,10 +438,8 @@ async function POST$(req: NextRequest) {
     ...(wantsNotifRaiseFix ? { notifRaiseFix: normalizeBooleanFlag(body.notifRaiseFix, true) } : {}),
     ...(wantsVideo ? { videoWatch: normalizeBooleanFlag(body.videoWatch, true) } : {}),
     ...(wantsVideoPreview ? { videoPreview: normalizeBooleanFlag(body.videoPreview, false) } : {}),
-    ...(wantsMilestoneDonate ? { milestoneDonate: normalizeBooleanFlag(body.milestoneDonate, true) } : {}),
     ...(wantsMeshRelay ? { meshRelay: normalizeBooleanFlag(body.meshRelay, true) } : {}),
     ...(wantsUserCron ? { userCron: normalizeBooleanFlag(body.userCron, true) } : {}),
-    ...(wantsMonetization ? { monetizationModel: body.monetizationModel } : {}),
   })
 }
 

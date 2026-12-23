@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 /**
- * GET /api/auth/apple?deviceId=…&tier=…
+ * GET /api/auth/apple?deviceId=…
  *
  * Sign in with Apple. Requires the Apple developer setup:
  *   APPLE_CLIENT_ID      (Services ID)

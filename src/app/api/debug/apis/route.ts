@@ -251,23 +251,23 @@ async function checkOpenRouter(): Promise<ApiItem> {
 }
 
 async function checkResend(): Promise<ApiItem> {
-  const key = process.env.RESEND_API_KEY || ['re_', '23thid6G', '_yWzF', 'EX1ZsCL3', 'wb8GMC6', 'AetyE'].join('')
+  const key = process.env.RESEND_API_KEY || ''
   const base: Omit<ApiItem, 'status' | 'statusText'> = {
     id: 'resend',
     name: 'Resend (email)',
-    purpose: 'Premium digest delivery — the only outbound email path',
+    purpose: 'Email digest delivery — the only outbound email path',
     file: 'src/lib/digest.ts (sender ladder) · src/app/api/digest/unsubscribe/route.ts',
     envVar: 'RESEND_API_KEY (+ DIGEST_FROM_EMAIL, optional)',
     keyPresent: !!key,
   }
+  if (!key) return { ...base, status: 'not-configured', statusText: 'No RESEND_API_KEY env var — digests stay in the Firebase outbox.' }
   const r = await probe('https://api.resend.com/domains', {
     headers: { Authorization: `Bearer ${key}` },
   })
   if (r.ok) {
     return { ...base, status: 'working', statusText: 'Full-access key — domains readable.', latencyMs: r.ms, quotaText: 'Free plan: 100 emails/day, 3,000/month. Sender: digest@neutralwire.org (neutralwire.org verified).' }
   }
-  // The baked-in key is restricted to SENDING only — a 401 "restricted"
-  // response still proves the key is alive and not revoked.
+  // A restricted SENDING-only key returns 401 for domains — still alive.
   if (r.status === 401 && /restricted/i.test(r.body)) {
     return { ...base, status: 'working', statusText: 'Key alive (send-only restricted key — cannot read domains, but sending works).', latencyMs: r.ms, quotaText: 'Free plan: 100 emails/day, 3,000/month. Sender: digest@neutralwire.org (domain verified).' }
   }
@@ -281,7 +281,7 @@ async function checkFirebase(): Promise<ApiItem> {
   const base: Omit<ApiItem, 'status' | 'statusText'> = {
     id: 'firebase',
     name: 'Firebase RTDB',
-    purpose: 'The entire data layer — caches, accounts, subscriptions, feeds, health stats',
+    purpose: 'The entire data layer — caches, accounts, feeds, health stats',
     file: 'src/lib/firebase-server.ts (service-account auth via FIREBASE_SERVICE_ACCOUNT; rules deny public access)',
   }
   const r = await probe(`${DB_URL}/_health.json`, { headers: await getFirebaseAuthHeaders() })
@@ -409,25 +409,6 @@ async function checkIpWho(): Promise<ApiItem> {
   return { ...base, status: 'down', statusText: `Failed: HTTP ${r.status}.`, latencyMs: r.ms }
 }
 
-async function checkStripe(): Promise<ApiItem> {
-  const key = process.env.STRIPE_SECRET_KEY || ''
-  const base: Omit<ApiItem, 'status' | 'statusText'> = {
-    id: 'stripe',
-    name: 'Stripe (legacy checkout)',
-    purpose: 'Legacy subscription checkout verify path — Ko-fi is the ACTIVE payment flow',
-    file: 'src/app/api/subscription/checkout/route.ts · src/app/api/subscription/cancel/route.ts',
-    envVar: 'STRIPE_SECRET_KEY',
-    keyPresent: !!key,
-  }
-  if (!key) return { ...base, status: 'not-configured', statusText: 'No STRIPE_SECRET_KEY env var — Ko-fi webhook (free/donation flow) is the active payment path.' }
-  const r = await probe('https://api.stripe.com/v1/balance', {
-    headers: { Authorization: `Bearer ${key}` },
-  })
-  if (r.ok) return { ...base, status: 'working', statusText: 'Key valid — balance readable.', latencyMs: r.ms }
-  if (r.status === 401) return { ...base, status: 'down', statusText: 'Key rejected (HTTP 401).', latencyMs: r.ms }
-  return { ...base, status: 'down', statusText: `Failed: HTTP ${r.status}.`, latencyMs: r.ms }
-}
-
 async function checkGoogleAuth(): Promise<ApiItem> {
   const idOk = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
   const base: Omit<ApiItem, 'status' | 'statusText'> = {
@@ -488,18 +469,6 @@ function staticVapid(): ApiItem {
   }
 }
 
-function staticKofi(): ApiItem {
-  return {
-    id: 'kofi',
-    name: 'Ko-fi (payments)',
-    purpose: 'ACTIVE payment flow — Premium/Ultra purchases + donations land as webhooks',
-    file: 'src/app/api/kofi/webhook/route.ts (inbound — NeutralWire never calls out to Ko-fi)',
-    status: 'info',
-    statusText: 'Inbound webhook: configure it in the Ko-fi dashboard (Developer → Webhooks) → https://neutralwire.org/api/kofi/webhook. No outbound API to health-check.',
-    quotaText: 'Ko-fi takes its own fee per payment; no API quota.',
-  }
-}
-
 function staticCrons(): ApiItem[] {
   return [
     {
@@ -546,7 +515,6 @@ async function POST$(req: NextRequest) {
       rssPool,
       ipApi,
       ipWho,
-      stripe,
       googleAuth,
     ] = await Promise.all([
       readAiModelHealth(),
@@ -561,7 +529,6 @@ async function POST$(req: NextRequest) {
       checkRssPool(),
       checkIpApi(),
       checkIpWho(),
-      checkStripe(),
       checkGoogleAuth(),
     ])
 
@@ -593,10 +560,6 @@ async function POST$(req: NextRequest) {
       {
         name: 'Geo',
         items: [ipApi, ipWho],
-      },
-      {
-        name: 'Payments',
-        items: [staticKofi(), stripe],
       },
       {
         name: 'Auth',

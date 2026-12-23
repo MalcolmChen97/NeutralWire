@@ -22,7 +22,6 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PremiumDiamond } from '@/components/premium-ui'
-import { useSubscription } from '@/lib/subscription-client'
 import { isTemplateSummary } from '@/lib/summary-sections'
 import { SummarySkeleton } from '@/components/summary-skeleton'
 import { Badge } from '@/components/ui/badge'
@@ -171,9 +170,7 @@ export function TopicDetail({ topic, onClose, onReportBroken, autoLike = false }
   // up the space, it's fine". Ultra (and the donation model, where
   // everything is unlocked) still compacts on phones: the Export button
   // joins the bar and a 360px row genuinely needs the elbow room.
-  const sub = useSubscription()
-  const exportInBar = sub.model === 'donation' || sub.entitlements.articleExport
-  const compactBar = exportInBar
+  const compactBar = true
   // The story dialog element itself. MUST be a ref, NOT
   // document.querySelector('[role="dialog"]') — other overlays can carry
   // the dialog role too (the cookie-consent banner renders EARLIER in the
@@ -1802,23 +1799,11 @@ function SourceNameWithRating({
   )
 }
 
-// ── Export / download button (Ultra) ────────────────────────────────────
+// ── Export / download button (free for everyone) ────────────────────────
 // Saves the full story — title, neutral summary, bias split, every source
-// with its leaning + link — as Markdown, plain text or JSON. The download
-// streams from /api/export/[topicId] (server-side Ultra gate as well).
+// with its leaning + link — as Markdown, plain text, JSON or PDF.
 function ExportButton({ topicId }: { topicId: string }) {
-  const sub = useSubscription()
   const [open, setOpen] = React.useState(false)
-  const unlocked = sub.model === 'donation' || sub.entitlements.articleExport
-
-  // ULTRA-ONLY SURFACE (owner request): the button used to render a locked
-  // pill for everyone else, which cluttered the sticky bar (and squeezed
-  // it on phones). Free and Premium users now see NOTHING here — the
-  // upgrade path stays available from the header's Premium button and
-  // /subscribe. The entitlement itself was already Ultra-only
-  // (entitlementsFor: articleExport = ultra) — this just stops advertising
-  // it on every story bar.
-  if (!unlocked) return null
 
   return (
     <div className="relative flex-shrink-0">
@@ -1829,7 +1814,7 @@ function ExportButton({ topicId }: { topicId: string }) {
         aria-label="Export this story"
         className="flex items-center gap-1.5 rounded-full border border-amber-500/50 bg-amber-500/10 px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-amber-600 transition-opacity hover:opacity-90 dark:text-amber-400"
       >
-        <PremiumDiamond className="h-3.5 w-3.5" />
+        <Download className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Export</span>
       </button>
       {open ? (

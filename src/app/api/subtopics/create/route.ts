@@ -2,7 +2,7 @@ import { trackRequest } from '@/lib/usage-meter'
 import { NextRequest, NextResponse } from 'next/server'
 import { firebaseRead, firebaseWrite } from '@/lib/firebase-server'
 import { callAI } from '@/lib/ai-providers'
-import { getRequesterTier } from '@/lib/subscriptions'
+import { getRequester } from '@/lib/subscriptions'
 import { searchCatalog } from '@/lib/subtopic-catalog'
 import { refreshCustomTopic, subscribeCustomTopic, fetchGoogleNews } from '@/lib/custom-topics'
 
@@ -12,12 +12,11 @@ export const revalidate = 0
 export const maxDuration = 60
 
 /**
- * POST /api/subtopics/create — the AI subtopic factory (Premium).
+ * POST /api/subtopics/create — the AI subtopic factory (free for everyone).
  *
  * Body: { name: string }
  *
  * Pipeline (the user spec, in order):
- *   0. Premium check — non-premium callers get 402 + needUpgrade.
  *   1. Is it already in the catalog (static or runtime)? → return existing.
  *   2. AI generates: a clean display label + 4-8 GDELT search keywords.
  *      → AI FALLBACK (the "doesn't work" fix): when callAI is unavailable
@@ -44,18 +43,7 @@ async function POST$(req: NextRequest) {
       return NextResponse.json({ error: 'Give the subtopic a name (2-60 characters).' }, { status: 400 })
     }
 
-    // ── Premium gate ──
-    const requester = await getRequesterTier(req)
-    if (!requester.premiumUnlocked && requester.tier === 'free') {
-      return NextResponse.json(
-        {
-          error: 'Custom subtopics are a Premium feature.',
-          needUpgrade: true,
-          tier: requester.tier,
-        },
-        { status: 402 },
-      )
-    }
+    const requester = await getRequester(req)
 
     // ── 1. Already exists? ──
     const existing = searchCatalog(name, 1)
@@ -133,7 +121,7 @@ async function POST$(req: NextRequest) {
       label,
       keywords,
       group: 'AI-Created',
-      createdBy: requester.email || requester.accountId || 'premium-user',
+      createdBy: requester.email || requester.accountId || 'guest',
       createdAt: Date.now(),
       keywordsVia: viaAI ? 'ai' : 'fallback',
     })

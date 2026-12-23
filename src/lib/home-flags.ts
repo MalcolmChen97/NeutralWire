@@ -151,23 +151,6 @@ export async function getVideoPreview(): Promise<boolean> {
   }
 }
 
-// ── Server-rendered milestoneDonate flag (popup body version) ──
-let milestoneDonateFlagMemo: { value: boolean; ts: number } | null = null
-
-export async function getMilestoneDonate(): Promise<boolean> {
-  if (milestoneDonateFlagMemo && Date.now() - milestoneDonateFlagMemo.ts < 5 * 1000) {
-    return milestoneDonateFlagMemo.value
-  }
-  try {
-    const stored = await readFlag<boolean | string>('featureFlags/milestoneDonate')
-    const value = !(stored === false || stored === 'false')
-    milestoneDonateFlagMemo = { value, ts: Date.now() }
-    return value
-  } catch {
-    return true
-  }
-}
-
 // ── Server-rendered mesh flags (P2P relay + user-powered cron) ──
 let meshRelayFlagMemo: { value: boolean; ts: number } | null = null
 let userCronFlagMemo: { value: boolean; ts: number } | null = null
@@ -234,23 +217,6 @@ export async function getSmartPersonalization(): Promise<boolean> {
   }
 }
 
-// ── Server-rendered monetization model flag ──
-let monetizationModelFlagMemo: { value: 'subscription' | 'donation' | 'free'; ts: number } | null = null
-
-export async function getMonetizationModel(): Promise<'subscription' | 'donation' | 'free'> {
-  if (monetizationModelFlagMemo && Date.now() - monetizationModelFlagMemo.ts < 5 * 1000) {
-    return monetizationModelFlagMemo.value
-  }
-  try {
-    const stored = await readFlag<string>('featureFlags/monetizationModel')
-    const value = stored === 'donation' ? 'donation' : stored === 'free' ? 'free' : 'subscription'
-    monetizationModelFlagMemo = { value, ts: Date.now() }
-    return value
-  } catch {
-    return 'subscription'
-  }
-}
-
 /** One call: every flag the home shell needs, in one object. */
 export async function readHomeFlags() {
   const [
@@ -258,34 +224,28 @@ export async function readHomeFlags() {
     popupSystem,
     videoWatch,
     videoPreview,
-    milestoneDonate,
     meshRelay,
     userCron,
     notifRaiseFix,
     smartPersonalization,
-    monetizationModel,
   ] = await Promise.all([
     getSubtopicNav(),
     getPopupSystem(),
     getVideoWatch(),
     getVideoPreview(),
-    getMilestoneDonate(),
     getMeshRelay(),
     getUserCron(),
     getNotifRaiseFix(),
     getSmartPersonalization(),
-    getMonetizationModel(),
   ])
   return {
     initialSubtopicNav,
     popupSystem,
     videoWatch,
     videoPreview,
-    milestoneDonate,
     meshRelay,
     userCron,
     notifRaiseFix,
     smartPersonalization,
-    monetizationModel,
   }
 }

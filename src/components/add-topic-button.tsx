@@ -126,7 +126,7 @@ export function AddTopicChip({
         whileTap={{ scale: 0.94 }}
         transition={{ duration: 0.15, ease: 'easeOut' }}
         onClick={onClick}
-        aria-label="Add a subtopic (Premium)"
+        aria-label="Add a subtopic"
         title="Add custom subtopics"
         className={cn(
           'relative inline-flex items-center gap-1.5 whitespace-nowrap border border-amber-500/50 bg-amber-500/10 font-semibold transition-colors hover:bg-amber-500/20',

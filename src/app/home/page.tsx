@@ -75,12 +75,10 @@ export default async function HomeShell() {
         <PageClient
           initialSubtopicNav={flags.initialSubtopicNav}
           popupSystem={flags.popupSystem}
-          milestoneDonate={flags.milestoneDonate}
           meshRelay={flags.meshRelay}
           userCron={flags.userCron}
           notifRaiseFix={flags.notifRaiseFix}
           smartPersonalization={flags.smartPersonalization}
-          monetizationModel={flags.monetizationModel}
         />
       </VideoPreviewProvider>
     </VideoWatchProvider>

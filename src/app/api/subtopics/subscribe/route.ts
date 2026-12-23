@@ -2,7 +2,7 @@ import { trackRequest } from '@/lib/usage-meter'
 import { NextRequest, NextResponse } from 'next/server'
 import { after } from 'next/server'
 import { firebasePatch } from '@/lib/firebase-server'
-import { getRequesterTier, readSession, getAccountById } from '@/lib/subscriptions'
+import { readSession, getAccountById } from '@/lib/subscriptions'
 import {
   subscribeCustomTopic,
   unsubscribeCustomTopic,
@@ -20,7 +20,6 @@ export const maxDuration = 30
  *
  * Body: { topicId: string, action: 'add' | 'remove' }
  *
- * • Premium gate (402 + needUpgrade when a free user tries to add).
  * • 'add' bumps customSubscriptions/<topicId>.count — this is what makes
  *   the refresh cron keep the topic's feed warm (topics with 0 followers
  *   cost nothing).
@@ -44,14 +43,6 @@ async function POST$(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid topicId' }, { status: 400 })
     }
     const action = body.action === 'remove' ? 'remove' : 'add'
-
-    const requester = await getRequesterTier(req)
-    if (action === 'add' && !requester.premiumUnlocked && requester.tier === 'free') {
-      return NextResponse.json(
-        { error: 'Custom subtopics are a Premium feature.', needUpgrade: true },
-        { status: 402 },
-      )
-    }
 
     if (action === 'add') {
       await subscribeCustomTopic(topicId)

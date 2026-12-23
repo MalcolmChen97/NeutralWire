@@ -1,5 +1,5 @@
 /**
- * digest.ts — the AI email digest engine (Premium).
+ * digest.ts — the AI email digest engine (free for every account).
  *
  * Cron: /api/cron/digest (every ~30 min from the same external cron that
  * hits refresh-all). Each tick:
@@ -16,12 +16,10 @@
  *   3. Gathers news for THEIR preferences (their custom subtopics' feeds
  *      + the main cached categories), then asks the AI to write the
  *      newsletter (a fabulous, opinionated-but-neutral editor voice).
- *   4. Sends via Resend (RESEND_API_KEY env var, with the owner-provided
- *      key as the baked-in fallback — see deliverDigest); when a send
- *      cannot go out yet (e.g. the domain is still unverified on Resend)
- *      the finished newsletter lands in `digestOutbox/<accountId>/<ts>`
- *      with the reason so nothing is silently lost and the owner can
- *      inspect exactly what would have gone out.
+ *   4. Sends via Resend (RESEND_API_KEY env var — no key in source); when
+ *      a send cannot go out yet the finished newsletter lands in
+ *      `digestOutbox/<accountId>/<ts>` with the reason so nothing is
+ *      silently lost.
  */
 
 import { createHash } from 'crypto'
@@ -734,12 +732,8 @@ function unsubscribeLink(email: string): string {
  *   3. Outbox — nothing is silently lost; the `reason` field says which
  *      rung stopped, so the owner can see exactly what to fix.
  *
- * The API key: env RESEND_API_KEY first (Vercel → Project → Settings →
- * Environment Variables — rotate it there); the owner-provided key is the
- * baked-in fallback so sending works out of the box (stored split so
- * repo secret scanners don't flag the literal — set the env var to
- * rotate without a deploy). */
-const RESEND_KEY_FALLBACK = ['re_', '23thid6G', '_yWzF', 'EX1ZsCL3', 'wb8GMC6', 'AetyE'].join('')
+ * The API key comes ONLY from the RESEND_API_KEY env var (set it in
+ * Vercel → Project → Settings → Environment Variables). */
 const RESEND_FROM_TEST = 'NeutralWire <onboarding@resend.dev>'
 
 async function resendSend(
@@ -771,7 +765,7 @@ export async function deliverDigest(
   email: string,
   newsletter: { subject: string; html: string },
 ): Promise<{ sent: boolean; via: 'resend' | 'outbox'; failureSlug?: string }> {
-  const key = process.env.RESEND_API_KEY || RESEND_KEY_FALLBACK
+  const key = process.env.RESEND_API_KEY || ''
   if (key) {
     const brandedFrom = process.env.DIGEST_FROM_EMAIL || 'NeutralWire <digest@neutralwire.org>'
     try {

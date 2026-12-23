@@ -30,8 +30,6 @@ import {
   isCustomCategory,
 } from '@/lib/news-sources'
 import { SubscriptionProvider, useSubscription } from '@/lib/subscription-client'
-import { UpgradeDialog, PremiumDiamond } from '@/components/premium-ui'
-import { PremiumWelcome } from '@/components/premium-welcome'
 import { getCustomTopics, CUSTOM_TOPICS_EVENT } from '@/lib/custom-topics-client'
 import { getMyFlags, MY_FLAGS_EVENT } from '@/components/subscription-account'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -130,10 +128,6 @@ const SearchResults = dynamic(
 )
 const PwaInstallPromptLegacy = dynamic(
   () => import('@/components/pwa-install-prompt-legacy').then((m) => m.PwaInstallPromptLegacy),
-  { ssr: false },
-)
-const DonatePopupLegacy = dynamic(
-  () => import('@/components/donate-popup-legacy').then((m) => m.DonatePopupLegacy),
   { ssr: false },
 )
 const IosNotificationPrompt = dynamic(
@@ -299,7 +293,6 @@ interface SearchResponse {
     matchedField: 'title' | 'summary' | 'source'
     snippet: string
     fromArchive?: boolean
-    premiumLocked?: boolean
   }>
   total: number
   categoriesSearched: number
@@ -323,19 +316,13 @@ type NavVariant =
 export default function Home({
   initialSubtopicNav,
   popupSystem = DEFAULT_POPUP_MODE,
-  milestoneDonate = true,
   meshRelay = true,
   userCron = true,
   notifRaiseFix = true,
   smartPersonalization = true,
-  monetizationModel = 'subscription',
 }: {
   initialSubtopicNav?: NavVariant
   popupSystem?: PopupMode
-  /** Milestone popup body: donate message (default) vs the original
-   *  celebration-only version — site-wide flag from /debug, read during
-   *  SSR (page.tsx) so the popup opens with the right body. */
-  milestoneDonate?: boolean
   /** Experimental: P2P news relay (visitors serve each other verified
    *  feed snapshots over WebRTC; server-signed manifests keep the data
    *  unforgeable). Default ON; flipped from /debug. */
@@ -357,13 +344,6 @@ export default function Home({
    *  original client-only personalisation. Default ON; the /debug
    *  revert. */
   smartPersonalization?: boolean
-  /** THE MONETIZATION SWITCH (SSR-provided): 'subscription' = the tier
-   *  model (premium gates live, donation popups stand down); 'donation'
-   *  = the original Ko-fi donation site (all gates open); 'free' = the
-   *  completely-free mode (every premium feature open, donation system
-   *  hidden everywhere, export/API still Ultra). Flipped from /debug;
-   *  also re-checked live by the popups leaf via useSubscription. */
-  monetizationModel?: 'donation' | 'subscription' | 'free'
 }) {
   // --- Platform detection (Android / Apple / Other) ---
   // Sets body.platform-{android|apple|other} so the CSS glass rules in
@@ -2573,7 +2553,7 @@ export default function Home({
     // html.nw-release #nw-app-root fades/rises the whole app in the same
     // beat the PWA launch splash fades out, so a cold start goes
     // splash → fully loaded feed with no skeleton flash in between).
-    <SubscriptionProvider initialModel={monetizationModel}>
+    <SubscriptionProvider>
     <div id="nw-app-root" className="flex min-h-screen flex-col">
       {/* ── Offline mode banner ──
           Big, prominent banner shown when the browser is offline. The SW
@@ -2671,14 +2651,6 @@ export default function Home({
             >
               <Search className="h-4 w-4" />
             </button>
-
-            {/* Monetization button — model-aware. In DONATION mode it's
-                the original Ko-fi heart (opens ko-fi.com in a new tab,
-                gentle heartbeat pulse on hover). In SUBSCRIPTION mode the
-                heart is swapped for the Premium button: the golden
-                diamond — free visitors get the upgrade dialog, premium
-                members go straight to Account. */}
-            <MonetizationButton onAccount={() => setUserPageOpen(true)} />
 
             {/* Combined Account + Country button group — looks like one
                 pill-shaped button with 2 sub-buttons separated by a divider.
@@ -3256,12 +3228,11 @@ export default function Home({
       {/* ── Popup system (switchable for ALL users from /debug) ──
 
           'original'          → the classic install banner (early triggers,
-                                1-hour re-ask) + the Ko-fi donate popup
-                                inside the PWA. No smart sheet, no milestone
+                                1-hour re-ask). No smart sheet, no milestone
                                 celebrations.
 
           'smart'             → the research-timed install sheet + milestone
-                                celebrations (no donate popup) — the default.
+                                celebrations — the default.
 
           'smart-firstvisit'  → the smart system, but a brand-new visitor's
                                 very first visit shows the classic install
@@ -3280,16 +3251,8 @@ export default function Home({
       <IosNotificationPrompt />
       <PwaOnboarding />
 
-      {/* ── MONETIZATION POPUPS — donation vs subscription vs free ──
-          'donation' model → the ORIGINAL Ko-fi popup / milestone-donate
-          celebration (the classic site, exactly as before).
-          'subscription' model → donation asks stand down: milestones
-          still celebrate, but with the donate body OFF (premium is the
-          support path now).
-          'free' model → NO donation surface at all: same treatment as
-          subscription (celebration-only milestones, and the Ko-fi popup
-          never mounts even in the 'original' popupSystem mode). */}
-      <MonetizationPopups popupSystem={popupSystem} milestoneDonate={milestoneDonate} />
+      {/* Milestone celebrations (celebration-only — nothing to donate). */}
+      {popupSystem !== 'original' && <MilestoneCelebration />}
 
       {/* User page (account / referral / personalization / themes / support)
           — wrapped in AnimatePresence so the entrance + exit animations
@@ -3297,22 +3260,6 @@ export default function Home({
       <AnimatePresence>
         {userPageOpen && <UserPage onClose={() => setUserPageOpen(false)} />}
       </AnimatePresence>
-
-      {/* Post-upgrade guided tour — opens the moment a visitor's tier
-          increases (checkout grant, /debug grant, Stripe return param).
-          Every step's button does the thing: opens the subtopic picker
-          right here, or jumps the Account sheet to the matching tab. */}
-      <PremiumWelcome
-        onOpenAccount={(tab) => {
-          // UserPage reads its initial tab from this session key on
-          // mount — set it BEFORE opening so the sheet lands on the
-          // step's section.
-          try {
-            sessionStorage.setItem('neutralwire:account-tab', tab)
-          } catch {}
-          setUserPageOpen(true)
-        }}
-      />
 
       {/* Detail overlay — wrapped in AnimatePresence so the TopicDetail
           can run its exit animation (slide-down + fade-out) when closing. */}
@@ -3367,137 +3314,8 @@ export default function Home({
         )}
       </AnimatePresence>
     </div>
-    {/* The upgrade dialog (paywall + account + checkout) — mounted once,
-        opened from anywhere via the neutralwire:upgrade-open event. */}
-    <UpgradeDialog />
-    {/* Clears a stored header-style pick if the visitor lacks the
-        Premium entitlement (expired subscription) — see the component. */}
-    <NavOverrideEntitlementGuard />
     </SubscriptionProvider>
   )
-}
-
-/**
- * Monetization popups leaf — decides between the ORIGINAL donation
- * popups and the subscription-era celebration, reading the CURRENT
- * monetization model from the subscription provider (so /debug flips
- * apply without reloading, and the SSR prop is only the first paint).
- */
-function MonetizationPopups({
-  popupSystem,
-  milestoneDonate,
-}: {
-  popupSystem: PopupMode
-  milestoneDonate: boolean
-}) {
-  const sub = useSubscription()
-  if (sub.model === 'donation') {
-    // The OG donation model, byte-for-byte the old behaviour.
-    return popupSystem === 'original' ? (
-      <DonatePopupLegacy />
-    ) : (
-      <MilestoneCelebration donateMode={milestoneDonate} />
-    )
-  }
-  // Subscription AND free models: donation asks stand down; milestones
-  // still celebrate (pure celebration, donate body off). Under 'free' the
-  // Ko-fi popup must never mount either — there is no donation system.
-  return popupSystem === 'original' ? null : <MilestoneCelebration donateMode={false} />
-}
-
-/** Monetization button (header, model-aware).
- *
- * DONATION model → the original Ko-fi heart button (unchanged).
- * SUBSCRIPTION model → the heart is swapped for the Premium button: the
- * golden diamond. Mobile stays icon-only (44px target); ≥sm shows the
- * label ("Premium" / "Ultra" once subscribed). BOTH states now route to
- * the DEDICATED /subscribe page (the user spec — a real plans page, not
- * the settings sheet).
- * FREE model → no button at all: nothing to buy, nothing to donate
- * (the owner's completely-free mode hides the entire monetization
- * surface from the header). */
-function MonetizationButton({ onAccount }: { onAccount: () => void }) {
-  const sub = useSubscription()
-  const router = useRouter()
-  void onAccount // reserved: subscribers may again jump straight to Account
-
-  // Free model → nothing to buy, nothing to donate — no button.
-  if (sub.model === 'free') return null
-
-  // Donation model → the original Ko-fi heart, byte-for-byte.
-  if (sub.model === 'donation') {
-    return (
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => window.open('https://ko-fi.com/neutralwire', '_blank')}
-        className="nw-heart-btn transition-transform duration-150 active:scale-95 text-rose-500 hover:text-rose-600"
-        aria-label="Support NeutralWire on Ko-fi"
-        title="Support NeutralWire"
-      >
-        <Heart className="nw-heart-icon h-5 w-5" fill="currentColor" />
-      </Button>
-    )
-  }
-
-  // Subscription model → the Premium button → the /subscribe page.
-  const premium = sub.tier === 'premium' || sub.tier === 'ultra'
-  return (
-    <Button
-      variant="ghost"
-      onClick={() => router.push('/subscribe?from=app')}
-      className="relative h-9 gap-1.5 rounded-full px-2.5 text-xs font-semibold text-amber-600 transition-colors hover:bg-amber-500/10 hover:text-amber-600 active:scale-95 dark:text-amber-400 dark:hover:text-amber-400"
-      aria-label={premium ? 'Your subscription' : 'Get NeutralWire Premium'}
-      title={
-        premium
-          ? 'Your subscription'
-          : `NeutralWire Premium — ${sub.pricing.premium.display}/month`
-      }
-    >
-      <PremiumDiamond className="h-5 w-5 shrink-0" />
-      <span className="hidden sm:inline">
-        {premium ? (sub.tier === 'ultra' ? 'Ultra' : 'Premium') : 'Premium'}
-      </span>
-      {/* A small amber dot on the free state — the mobile icon-only
-          button reads "something new to unlock" at a glance. */}
-      {!premium && !sub.loading ? (
-        <span
-          aria-hidden="true"
-          className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-500"
-        />
-      ) : null}
-    </Button>
-  )
-}
-
-/** Header-style entitlement guard (renders inside the provider).
- *
- * "Your header style" is the Premium "custom feature flags" perk. If a
- * visitor WITHOUT the entitlement has a stored pick (nw_nav cookie —
- * e.g. their Premium expired), it is cleared and the site default is
- * re-announced live, so the personalisation never outlives the
- * subscription. In the donation model every gate is open — no-op. */
-function NavOverrideEntitlementGuard() {
-  const sub = useSubscription()
-  React.useEffect(() => {
-    if (sub.loading) return
-    if (sub.model !== 'subscription' || sub.entitlements.personalFlags) return
-    if (!readNavOverride()) return
-    // Not entitled but a pick exists → clear it + revert to site default.
-    writeNavOverride(null)
-    fetch('/api/flags')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        const v = d?.subtopicNav
-        if (
-          ['classic', 'cards', 'tabs', 'tiles', 'sheet', 'dock', 'maxipills', 'headerdock', 'tabsarrow', 'cardsarrow'].includes(v)
-        ) {
-          announceNavStyle(v as NavMode)
-        }
-      })
-      .catch(() => {})
-  }, [sub.loading, sub.model, sub.entitlements.personalFlags])
-  return null
 }
 
 // ── CLASSIC header: adaptive two-row sizing (the Pixel 8 Pro fix) ────────

@@ -40,8 +40,6 @@ import {
 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
-import { PremiumDiamond } from '@/components/premium-ui'
-import { useSubscription, openUpgradeDialog } from '@/lib/subscription-client'
 import {
   readNavOverride,
   writeNavOverride,
@@ -198,15 +196,6 @@ function OptionRow({
 }
 
 export function FeatureFlagsCard() {
-  const sub = useSubscription()
-
-  // ── Premium gate (subscription model only) ──
-  // The header-style customisation IS the "custom feature flags" premium
-  // perk. While loading, keep the picker interactive (SSR already knows
-  // the model; the entitlement refines a beat later).
-  const gated =
-    sub.model === 'subscription' && !sub.loading && !sub.entitlements.personalFlags
-
   // ── Personal override state ──
   // null = "Follow site default"
   const [myNav, setMyNav] = React.useState<NavMode | null>(null)
@@ -235,10 +224,6 @@ export function FeatureFlagsCard() {
   // load) and announces the change so the homepage switches right now.
   // Free users in the subscription model get the upgrade dialog instead.
   const pickPersonal = (mode: NavMode | null) => {
-    if (gated) {
-      openUpgradeDialog('personalFlags')
-      return
-    }
     writeNavOverride(mode)
     setMyNav(mode)
     const effective = mode ?? navMode ?? 'cards'
@@ -259,43 +244,12 @@ export function FeatureFlagsCard() {
       <div className="mb-2 flex items-center gap-2">
         <Flag className="h-4 w-4 text-amber-500" />
         <h2 className="text-sm font-bold">Feature Flags</h2>
-        {gated ? (
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-            <PremiumDiamond className="h-2.5 w-2.5" />
-            Premium
-          </span>
-        ) : (
-          <span className="ml-auto rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
-            Header style
-          </span>
-        )}
+        <span className="ml-auto rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+          Header style
+        </span>
       </div>
 
-      {/* ── Locked state (free tier, subscription model) ── The picker
-          below greys out; this banner explains the perk and upsells. */}
-      {gated ? (
-        <button
-          type="button"
-          onClick={() => openUpgradeDialog('personalFlags')}
-          className="mb-3 flex w-full items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-left transition-colors hover:bg-amber-500/15"
-        >
-          <PremiumDiamond className="h-5 w-5 shrink-0" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">
-              Pick your header style — Premium
-            </span>
-            <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
-              Big chips, bold tabs, maxi pills and 7 more designs — saved
-              for you, applied instantly.
-            </span>
-          </span>
-        </button>
-      ) : null}
-
       {/* ═══════════ Personal picker ═══════════ */}
-      {/* TEASER: the full picker stays VISIBLE + CLICKABLE for free
-          visitors — every option (and "Follow site default") opens the
-          upgrade dialog via pickPersonal()'s gate, so locked ≠ inert. */}
       <div className="mb-2">
         <div className="mb-1 text-xs font-semibold">Your header style</div>
         <p className="text-xs text-muted-foreground">
@@ -333,7 +287,7 @@ export function FeatureFlagsCard() {
               type="button"
               onClick={() => pickPersonal(opt.id)}
               aria-pressed={selected}
-              title={gated ? `${opt.desc} — Premium` : opt.desc}
+              title={opt.desc}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.22, delay: 0.12 + i * 0.02, ease: EASE_OUT }}
@@ -341,9 +295,7 @@ export function FeatureFlagsCard() {
                 'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-all active:scale-[.98]',
                 selected
                   ? 'border-violet-500/40 bg-violet-500/5 ring-1 ring-violet-500/30'
-                  : gated
-                    ? 'border-amber-500/25 hover:border-amber-500/50 hover:bg-amber-500/5'
-                    : 'border-border hover:bg-muted/40',
+                  : 'border-border hover:bg-muted/40',
               )}
             >
               <span
@@ -359,9 +311,7 @@ export function FeatureFlagsCard() {
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                 {opt.name}
               </span>
-              {gated ? (
-                <PremiumDiamond className="h-3 w-3 shrink-0 opacity-70" />
-              ) : selected ? (
+              {selected ? (
                 <Check className="h-3.5 w-3.5 shrink-0 text-violet-600 dark:text-violet-400" />
               ) : null}
             </motion.button>

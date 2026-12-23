@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 /**
- * GET /api/auth/google?deviceId=…&tier=premium|ultra
+ * GET /api/auth/google?deviceId=…
  *
  * Starts the Google Sign-In OAuth flow. Credentials come from env vars
  * with the owner's OAuth client as the baked-in fallback
@@ -22,7 +22,6 @@ export const revalidate = 0
 async function GET$(req: NextRequest) {
   const { clientId, clientSecret } = googleOAuthConfig()
   const deviceId = req.nextUrl.searchParams.get('deviceId') || ''
-  const tier = req.nextUrl.searchParams.get('tier') === 'ultra' ? 'ultra' : 'premium'
 
   if (!clientId || !clientSecret) {
     return NextResponse.json(
@@ -42,7 +41,7 @@ async function GET$(req: NextRequest) {
     scope: 'openid email profile',
     access_type: 'online',
     prompt: 'select_account',
-    state: `${deviceId}|${tier}`,
+    state: deviceId,
   })
   return NextResponse.redirect(
     `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,

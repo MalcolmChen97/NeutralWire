@@ -46,8 +46,7 @@ import {
   NewsletterEmailCard,
   OPEN_AUTH_EVENT,
 } from '@/components/subscription-account'
-import { PremiumBadge, PremiumDiamond } from '@/components/premium-ui'
-import { useSubscription, openUpgradeDialog } from '@/lib/subscription-client'
+import { useSubscription } from '@/lib/subscription-client'
 import { GRADIENT_PRESETS, clearGradientOverlay } from '@/lib/use-theme-reveal'
 
 interface UserPageProps {
@@ -541,17 +540,17 @@ export function UserPage({ onClose }: UserPageProps) {
                     header Account button leads to. Tapping a button
                     scrolls nothing: it flips the Subscription card below
                     straight into the wanted auth mode. ── */}
-                {sub.model === 'subscription' && !sub.loading && !sub.loggedIn ? (
+                {!sub.loading && !sub.loggedIn ? (
                   <Card className="border-amber-500/40 bg-amber-500/5 p-4">
                     <div className="flex items-center gap-2.5">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15">
-                        <PremiumDiamond className="h-5 w-5" />
+                        <UserCircle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-bold">You&apos;re browsing as a guest</div>
                         <div className="mt-0.5 text-xs leading-snug text-muted-foreground">
-                          Create a free account to subscribe to Premium, keep it on every
-                          device, and unlock the AI email digest.
+                          Create a free account to save your settings on every
+                          device and get the AI email digest.
                         </div>
                       </div>
                     </div>
@@ -794,7 +793,7 @@ export function UserPage({ onClose }: UserPageProps) {
                 {/* Feature flags — your header style + admin default */}
                 <FeatureFlagsCard />
 
-                {/* Personal feature flags (Premium) — compact cards, hide
+                {/* Personal feature flags — compact cards, hide
                     Blindspots, larger text — all functional. */}
                 <PersonalFlagsCard />
               </div>
@@ -939,13 +938,8 @@ export function UserPage({ onClose }: UserPageProps) {
                   )}
                 </Card>
 
-                {/* AI email digest (Premium) — from once a week to 3× a day */}
+                {/* AI email digest — from once a week to 3× a day */}
                 <DigestPrefsCard />
-
-                {/* Support — compact single row + button. In the subscription
-                    model the Ko-fi ask stands down (Premium is the support
-                    path); the donation model keeps it, exactly as before. */}
-                <SupportCardGated />
 
                 {/* Footer note */}
                 <div className="px-1 pb-2 text-center text-[11px] text-muted-foreground">
@@ -1095,19 +1089,13 @@ function GradientSectionGated({
   showMaker: boolean
   onToggleMaker: () => void
 }) {
-  const sub = useSubscription()
-  const unlocked = sub.model === 'donation' || sub.model === 'free' || sub.entitlements.gradientThemes
-
   return (
     <div className="mt-4 border-t pt-4">
       <div className="mb-2 flex items-center gap-2">
         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
           Gradient backgrounds
         </h3>
-        {sub.model === 'subscription' ? <PremiumBadge className="ml-auto" /> : null}
       </div>
-      {/* The full set renders for EVERY visitor — locked swatches carry
-          the golden-diamond mark and open the upgrade dialog on tap. */}
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {GRADIENT_PRESETS.map((g) => (
           <GradientPreset
@@ -1115,10 +1103,9 @@ function GradientSectionGated({
             id={g.id}
             label={g.label}
             gradient={g.gradient}
-            locked={!unlocked}
           />
         ))}
-        {unlocked ? <GradientNonePreset /> : null}
+        <GradientNonePreset />
       </div>
       <button
         type="button"
@@ -1144,61 +1131,11 @@ function GradientSectionGated({
             transition={{ duration: 0.25, ease: EASE_OUT }}
             className="overflow-hidden"
           >
-            <CustomGradientMaker locked={!unlocked} />
+            <CustomGradientMaker />
           </motion.div>
         )}
       </AnimatePresence>
-      {!unlocked ? (
-        <button
-          type="button"
-          onClick={() => openUpgradeDialog('gradientThemes')}
-          className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-left transition-colors hover:bg-amber-500/15"
-        >
-          <PremiumDiamond className="h-5 w-5 shrink-0" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">
-              Unlock all 10 gradients + the custom maker
-            </span>
-            <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
-              Aurora, Sunset, Deep Ocean… — Premium at {sub.pricing.premium.display}/month.
-            </span>
-          </span>
-        </button>
-      ) : null}
     </div>
-  )
-}
-
-/**
- * SupportCardGated — the Ko-fi donation card: shown ONLY in the DONATION
- * model (the original site); in the subscription model Premium is the
- * support path, and in the FREE model there is no donation system at
- * all — the card stands down in both.
- */
-function SupportCardGated() {
-  const sub = useSubscription()
-  if (sub.model !== 'donation') return null
-  return (
-    <Card className="p-4">
-      <div className="mb-2.5 flex items-center gap-2">
-        <Heart className="h-4 w-4 fill-pink-400 text-pink-500" strokeWidth={2} />
-        <h2 className="text-sm font-bold">Support NeutralWire</h2>
-      </div>
-      <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-        Free, ad-free, paywall-free. A coffee on Ko-fi covers the
-        server + AI costs.
-      </p>
-      <a
-        href="https://ko-fi.com/neutralwire"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-2 rounded-md bg-pink-500 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-pink-600 active:scale-95 transition-all"
-      >
-        <Heart className="h-4 w-4 fill-white" strokeWidth={2} />
-        Donate on Ko-fi
-        <ExternalLink className="h-3.5 w-3.5 opacity-80" />
-      </a>
-    </Card>
   )
 }
 
@@ -1207,11 +1144,10 @@ function SupportCardGated() {
 // background overlay ON TOP OF THE CURRENT THEME — light or dark (the
 // light veil in globals.css keeps dark text legible on light surfaces).
 // Locked swatches render fully but open the upgrade dialog on tap.
-function GradientPreset({ id, label, gradient, locked }: {
+function GradientPreset({ id, label, gradient }: {
   id: string
   label: string
   gradient: string
-  locked?: boolean
 }) {
   const [active, setActive] = React.useState(false)
 
@@ -1232,10 +1168,6 @@ function GradientPreset({ id, label, gradient, locked }: {
   }, [checkActive])
 
   const handleClick = () => {
-    if (locked) {
-      openUpgradeDialog('gradientThemes')
-      return
-    }
     try {
       // Gradients ride the CURRENT family + mode (light veil adapts them
       // for light surfaces) — no forced switch to the dark theme.
@@ -1251,14 +1183,12 @@ function GradientPreset({ id, label, gradient, locked }: {
     <button
       type="button"
       onClick={handleClick}
-      aria-label={locked ? `${label} gradient (Premium)` : `${label} gradient`}
+      aria-label={`${label} gradient`}
       className={cn(
         'group relative flex flex-col items-center gap-1 rounded-lg border p-1.5 transition-all active:scale-95',
         active
           ? 'border-foreground ring-2 ring-foreground/20'
-          : locked
-            ? 'border-amber-500/30 hover:border-amber-500/60'
-            : 'border-border hover:border-foreground/30',
+          : 'border-border hover:border-foreground/30',
       )}
     >
       <span
@@ -1267,13 +1197,6 @@ function GradientPreset({ id, label, gradient, locked }: {
         aria-hidden
       />
       <span className="text-[10px] font-medium leading-tight text-center">{label}</span>
-      {/* The golden diamond — the global premium mark — signals the
-          locked state on free visitors' swatches. */}
-      {locked ? (
-        <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-background/85">
-          <PremiumDiamond className="h-2.5 w-2.5" />
-        </span>
-      ) : null}
       {active && (
         <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-foreground text-background text-[8px] font-bold">
           ✓
@@ -1339,7 +1262,7 @@ function GradientNonePreset() {
 // preview builds live — the Apply button opens the upgrade dialog until
 // the visitor subscribes. Gradients apply on top of the CURRENT theme
 // family + mode (light veil handles light surfaces).
-function CustomGradientMaker({ locked }: { locked?: boolean }) {
+function CustomGradientMaker() {
   const [color1, setColor1] = React.useState('#1a1a2e')
   const [color2, setColor2] = React.useState('#16213e')
   const [color3, setColor3] = React.useState('#0f3460')
@@ -1351,10 +1274,6 @@ function CustomGradientMaker({ locked }: { locked?: boolean }) {
     : `linear-gradient(${angle}deg, ${color1} 0%, ${color2} 100%)`
 
   const handleApply = () => {
-    if (locked) {
-      openUpgradeDialog('gradientThemes')
-      return
-    }
     try {
       // Ride the current family + mode — no forced dark switch.
       document.documentElement.classList.add('gradient-theme')
@@ -1434,13 +1353,7 @@ function CustomGradientMaker({ locked }: { locked?: boolean }) {
       </div>
 
       <Button onClick={handleApply} size="sm" className="w-full gap-1.5">
-        {locked ? (
-          <>
-            <PremiumDiamond className="h-3.5 w-3.5" />
-            Unlock the custom maker — {` `}
-          </>
-        ) : null}
-        {locked ? 'Premium' : 'Apply Custom Gradient'}
+        Apply Custom Gradient
       </Button>
     </div>
   )

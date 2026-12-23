@@ -31,7 +31,7 @@ async function POST$(req: NextRequest) {
     const token = await createSession(result.accountId)
     const res = NextResponse.json({
       ok: true,
-      account: { email: result.account?.email, tier: result.account?.tier || 'free' },
+      account: { email: result.account?.email },
     })
     return setSessionCookie(res, token)
   } catch (err) {

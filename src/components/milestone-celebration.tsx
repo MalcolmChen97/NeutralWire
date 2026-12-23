@@ -48,24 +48,10 @@ function nextMilestone(count: number): number | null {
  *    a friend ("know someone stuck in a bubble?"), which is also the
  *    top-of-funnel for new installs.
  *
- * WHY THE ORIGINAL HAD NO DONATE BUTTON (user asked): the popup was
- * deliberately celebration-only — an ASK at the peak of a happy session
- * ends it on guilt (peak–end rule), so the Ko-fi card stayed tucked
- * away in Account → Support for people who go looking. The DONATE MODE
- * below (user: "make it so it says If you love NeutralWire's free
- * mission, Please Donate") is now the DEFAULT: same milestone trigger,
- * but the body carries the donation message and a real Donate-on-Ko-fi
- * button. Switchable back to the original celebration-only version
- * from /debug (Firebase featureFlags/milestoneDonate — absent/true =
- * donate version, explicitly false = original).
+ * The popup is celebration-only: progress, community love and an optional
+ * share link. NeutralWire is free, so there is no donation ask.
  */
-export function MilestoneCelebration({
-  donateMode = true,
-}: {
-  /** true (default) → the donate-message version; false → the original
-   *  celebration-only version. Set site-wide from /debug. */
-  donateMode?: boolean
-}) {
+export function MilestoneCelebration() {
   const [show, setShow] = React.useState(false)
   const [count, setCount] = React.useState(0)
   const [displayCount, setDisplayCount] = React.useState(0)
@@ -245,39 +231,7 @@ export function MilestoneCelebration({
                 through the bubble.
               </p>
 
-              {donateMode ? (
-                /* ── DONATE VERSION (default — user spec: "make it so it
-                    says If you love NeutralWire's free mission, Please
-                    Donate") — the message plus a REAL donate button
-                    (Ko-fi), answering "why doesn't the popup have a
-                    button for donating". Switchable back to the
-                    original celebration below from /debug. */
-                <>
-                  <p className="mt-5 text-lg font-bold leading-snug">
-                    If you love NeutralWire&rsquo;s free mission,{' '}
-                    <span className="text-red-500">Please&nbsp;Donate</span>
-                    .
-                  </p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                    Free, ad-free, paywall-free — NeutralWire shows every
-                    side of every story because a few readers chip in. A
-                    coffee on Ko-fi keeps it that way.
-                  </p>
-                  <button
-                    onClick={() =>
-                      window.open('https://ko-fi.com/neutralwire', '_blank')
-                    }
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-red-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-red-500/25 transition-all hover:bg-red-600 active:scale-95"
-                  >
-                    <Heart className="h-4 w-4 fill-white" />
-                    Donate on Ko-fi
-                  </button>
-                </>
-              ) : (
-                <>
-                  {/* ── ORIGINAL VERSION (switchable from /debug) ── */}
-
-                  {/* Progress to next milestone */}
+              {/* Progress to next milestone */}
                   <div className="mt-5">
                     <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
                       <span className="flex items-center gap-1">
@@ -393,8 +347,6 @@ export function MilestoneCelebration({
                       )}
                     </Button>
                   </div>
-                </>
-              )}
 
               <button
                 onClick={() => setShow(false)}

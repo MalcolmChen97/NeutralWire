@@ -11,10 +11,10 @@ export const revalidate = 0
 export const maxDuration = 30
 
 /**
- * GET /api/v1/feed — the NeutralWire feed API (Ultra tier).
+ * GET /api/v1/feed — the NeutralWire feed API (free for every account).
  *
- * Auth: `Authorization: Bearer nwul_…` or `?key=nwul_…`. The key resolves
- * to an account via the hashed apiKeys index; only ULTRA accounts pass.
+ * Auth: `Authorization: Bearer nw_…` or `?key=nw_…`. Any valid account API
+ * key passes.
  *
  * Params:
  *   topic   — a built-in category (top, world, politics, business,
@@ -23,7 +23,7 @@ export const maxDuration = 30
  *   limit   — 5-40 (default 20); slim=1 strips per-source article lists.
  *
  * Response: { ok, topic, count, topics: TopicArticle[] } with a
- * descriptive 401/402 when the key is wrong or the tier lapsed.
+ * descriptive 401 when the key is missing or wrong.
  */
 const BUILTIN_TOPICS = [
   'top', 'world', 'politics', 'business', 'technology', 'science', 'health', 'sports',
@@ -39,7 +39,7 @@ async function GET$(req: NextRequest) {
       {
         ok: false,
         error: 'Missing API key',
-        hint: 'Pass Authorization: Bearer <your NeutralWire Ultra API key> or ?key=…',
+        hint: 'Pass Authorization: Bearer <your NeutralWire API key> or ?key=…',
       },
       { status: 401 },
     )
@@ -48,7 +48,7 @@ async function GET$(req: NextRequest) {
   const account = await accountForApiKey(key)
   if (!account) {
     return NextResponse.json(
-      { ok: false, error: 'Invalid API key or the subscription is no longer Ultra.' },
+      { ok: false, error: 'Invalid API key.' },
       { status: 401 },
     )
   }
