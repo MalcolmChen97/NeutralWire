@@ -1,6 +1,6 @@
 /**
  * session43-digest-e2e.ts — live E2E of the NEW digest sweep logic:
- *   1. First sweep: the real subscriber (arnavjain1009@gmail.com, whose
+ *   1. First sweep: the real subscriber (owner@example.com, whose
  *      false lastSentAt was just deleted) is due → newsletter builds →
  *      Resend attempt 403s (domain still unverified) → OUTBOXED with the
  *      new failure slug, lastAttemptAt + lastFailure written, lastSentAt

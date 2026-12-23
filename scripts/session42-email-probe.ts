@@ -1,6 +1,6 @@
 /**
  * session42 probe 1 — investigate the missing digest email for
- * arnavjain1009@gmail.com:
+ * owner@example.com:
  *   1. Find their account (emailKey match) + tier + digest prefs.
  *   2. digestSubscribers entry (enabled? freq? hour? timezone? lastSentAt?).
  *   3. digestOutbox entries (proof of attempted sends + failure reasons).
@@ -21,7 +21,7 @@ function emailKey(email: string): string {
 }
 
 async function main() {
-  const target = 'arnavjain1009@gmail.com'
+  const target = 'owner@example.com'
   const key = emailKey(target)
 
   // 1. account

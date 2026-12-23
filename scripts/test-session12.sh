@@ -20,7 +20,7 @@
 #      pill affordance) pulls the sheet and releases past the threshold
 #      closes it; small drags rubber-band back; content drags still scroll.
 #   4. Privacy policy now discloses country + city collection; contact
-#      email is moneyisbroken@gmail.com.
+#      email is contact@example.com.
 #
 # Run with dev server + proxy up:
 #   nohup bun run dev &
@@ -67,7 +67,7 @@ grep -q 'full drag down → open=false' /tmp/nw12-drag.txt && ok "full bar drag 
 echo "── 5. Privacy policy: country + city, new email ──"
 node scripts/test-privacy.js > /tmp/nw12-privacy.txt 2>&1 || true
 grep -q 'mentions city row: true'        /tmp/nw12-privacy.txt && ok "collect row names city" || bad "city row missing"
-grep -q 'email updated: true'            /tmp/nw12-privacy.txt && ok "email is moneyisbroken@gmail.com" || bad "email not updated"
+grep -q 'email updated: true'            /tmp/nw12-privacy.txt && ok "email is contact@example.com" || bad "email not updated"
 grep -q 'old email gone: true'           /tmp/nw12-privacy.txt && ok "old email removed" || bad "old email still present"
 grep -q 'never-do updated: true'         /tmp/nw12-privacy.txt && ok "never-do section updated" || bad "never-do stale"
 

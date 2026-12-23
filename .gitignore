@@ -121,3 +121,8 @@ src/components/debug/code-block.tsx
 src/hooks/use-discover-progress.ts
 src/lib/articles.ts
 src/lib/resource-registry.ts
+
+# Local notes and artifacts (kept on disk, never tracked)
+/worklog.md
+/download/
+/agent-ctx/

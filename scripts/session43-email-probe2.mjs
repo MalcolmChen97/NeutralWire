@@ -39,7 +39,7 @@ async function main() {
   const idx = await get('accountIndex').catch(() => null)
   if (idx) {
     const match = Object.entries(idx).find(
-      ([k]) => k.replace(/,/g, '.') === 'arnavjain1009@gmail.com',
+      ([k]) => k.replace(/,/g, '.') === 'owner@example.com',
     )
     console.log('  match:', match ? JSON.stringify(match[1]) : '(none)')
     console.log('  total indexed:', Object.keys(idx).length)

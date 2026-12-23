@@ -21,7 +21,7 @@ import { firebaseRead, firebaseDelete } from '../src/lib/firebase-server'
 import { deliverDigest } from '../src/lib/digest'
 
 const TEST_ID = 'e2e-digest-test'
-const OWNER_EMAIL = 'mranalysechess@gmail.com'
+const OWNER_EMAIL = 'owner@example.com'
 
 async function main() {
   const newsletter = {

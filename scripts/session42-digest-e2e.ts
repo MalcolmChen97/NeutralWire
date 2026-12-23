@@ -23,7 +23,7 @@ async function main() {
   for (const s of stories.slice(0, 5)) console.log(`   - ${s.title.slice(0, 80)} [${s.coverage}src]`)
 
   // 2. Newsletter with no AI available
-  const nl = await generateNewsletter('arnavjain1009@gmail.com', stories)
+  const nl = await generateNewsletter('owner@example.com', stories)
   if (!nl) {
     console.log('2. generateNewsletter: NULL — FAIL (fallback builder broken)')
     process.exit(1)
@@ -33,7 +33,7 @@ async function main() {
   console.log(`   has bias split: ${nl.html.includes('coverage split')}`)
 
   // 3. deliverDigest to a scratch id (must outbox with the 403 reason)
-  const r = await deliverDigest(SCRATCH, 'arnavjain1009@gmail.com', nl)
+  const r = await deliverDigest(SCRATCH, 'owner@example.com', nl)
   console.log(`3. deliverDigest (scratch): sent=${r.sent} via=${r.via}`)
   const outbox = await firebaseRead<Record<string, { reason?: string }>>(`digestOutbox/${SCRATCH}`)
   const entries = Object.values(outbox || {})
@@ -49,12 +49,12 @@ async function main() {
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: 'NeutralWire <onboarding@resend.dev>',
-      to: ['mranalysechess@gmail.com'],
+      to: ['owner@example.com'],
       subject: `NeutralWire digest — live pipeline test (${new Date().toISOString().slice(0, 16)})`,
       html: nl.html,
     }),
   })
-  console.log(`4. owner test send (onboarding@resend.dev → mranalysechess@gmail.com): ${res.status} ${res.ok ? 'SENT' : await res.text().catch(() => '')}`)
+  console.log(`4. owner test send (onboarding@resend.dev → owner@example.com): ${res.status} ${res.ok ? 'SENT' : await res.text().catch(() => '')}`)
 }
 
 main().catch((e) => {

@@ -13,7 +13,7 @@ import { writeFileSync } from 'fs'
 async function main() {
   const stories = await gatherStories('a_49b6b3d4551459fff057')
   console.log('stories:', stories.length)
-  const nl = await generateNewsletter('arnavjain1009@gmail.com', stories)
+  const nl = await generateNewsletter('owner@example.com', stories)
   if (!nl) throw new Error('newsletter null')
   console.log('subject:', nl.subject)
   console.log('html bytes:', nl.html.length)

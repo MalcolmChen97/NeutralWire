@@ -1,8 +1,8 @@
 /**
  * session43 probe — email investigation part 1:
  *   1. LIVE Resend: GET /domains → is neutralwire.org verified NOW?
- *      (If verified, digests to arnavjain1009@gmail.com can go out as-is.)
- *   2. Production Firebase: the arnavjain1009@gmail.com account + tier,
+ *      (If verified, digests to owner@example.com can go out as-is.)
+ *   2. Production Firebase: the owner@example.com account + tier,
  *      digestSubscribers entry, last few digestSweeps audit nodes (did the
  *      cron actually run since session42?), digestOutbox entries.
  */
@@ -42,8 +42,8 @@ async function main() {
     console.log('domains probe failed:', String(e))
   }
 
-  // ── 2. Firebase state for arnavjain1009@gmail.com ──
-  const target = 'arnavjain1009@gmail.com'
+  // ── 2. Firebase state for owner@example.com ──
+  const target = 'owner@example.com'
   const key = emailKey(target)
   console.log('\n═══ ACCOUNT ═══')
   const account = await get(`accounts/${key}`).catch((e) => {
