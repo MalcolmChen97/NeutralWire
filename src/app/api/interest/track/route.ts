@@ -1,6 +1,6 @@
 import { trackRequest } from '@/lib/usage-meter'
 import { NextRequest, NextResponse } from 'next/server'
-import { createHash, timingSafeEqual } from 'crypto'
+import { verifyAdminPassword } from '@/lib/admin-auth'
 import {
   readInterestProfile,
   recordInterestEvent,
@@ -33,18 +33,6 @@ export const revalidate = 0
  * (the /debug Interest Inspector card): profile + recent event ring.
  * Password-gated like every debug surface (the profile data is private).
  */
-
-const PASSWORD_HASH = '5c2113db1bd51e6e6fce4205d8eb36e41f5018d5d32d4c04b294fb02192f474a'
-
-function verifyPassword(input: string): boolean {
-  const inputHash = createHash('sha256').update(input).digest('hex')
-  if (inputHash.length !== PASSWORD_HASH.length) return false
-  try {
-    return timingSafeEqual(Buffer.from(inputHash), Buffer.from(PASSWORD_HASH))
-  } catch {
-    return false
-  }
-}
 
 const VALID_TYPES: InterestEventType[] = [
   'story_open', 'story_share', 'story_like', 'story_dislike',
@@ -123,7 +111,7 @@ async function GET$(req: NextRequest) {
   if (!deviceId) {
     return NextResponse.json({ error: 'deviceId required' }, { status: 400 })
   }
-  if (!verifyPassword(password)) {
+  if (!verifyAdminPassword(password)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

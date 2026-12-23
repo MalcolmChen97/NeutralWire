@@ -1,7 +1,7 @@
 import { trackRequest } from '@/lib/usage-meter'
 import { NextRequest, NextResponse } from 'next/server'
 import { firebaseRead, firebaseWrite } from '@/lib/firebase-server'
-import { createHash, timingSafeEqual } from 'crypto'
+import { verifyAdminPassword } from '@/lib/admin-auth'
 import {
   POPUP_MODES,
   DEFAULT_POPUP_MODE,
@@ -106,9 +106,6 @@ export const maxDuration = 15
  * hash comparison, timing-safe.
  */
 
-// SHA-256 hash of the admin password (same one as /api/analytics/query).
-const PASSWORD_HASH = '5c2113db1bd51e6e6fce4205d8eb36e41f5018d5d32d4c04b294fb02192f474a'
-
 export type SubtopicNavMode =
   | 'cards' | 'classic' | 'tabs' | 'tiles' | 'sheet' | 'dock'
   | 'maxipills' | 'headerdock' | 'tabsarrow' | 'cardsarrow'
@@ -139,20 +136,6 @@ let meshRelayMemo: { value: boolean; ts: number } | null = null
 let userCronMemo: { value: boolean; ts: number } | null = null
 let smartPersonalizationMemo: { value: boolean; ts: number } | null = null
 const MEMO_TTL_MS = 10 * 1000
-
-function sha256(s: string): string {
-  return createHash('sha256').update(s).digest('hex')
-}
-
-function verifyPassword(input: string): boolean {
-  const inputHash = sha256(input)
-  if (inputHash.length !== PASSWORD_HASH.length) return false
-  try {
-    return timingSafeEqual(Buffer.from(inputHash), Buffer.from(PASSWORD_HASH))
-  } catch {
-    return false
-  }
-}
 
 function normalizeMode(v: unknown): SubtopicNavMode {
   // Anything unknown (including values written by a FUTURE variant list)
@@ -306,7 +289,7 @@ async function POST$(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
   }
 
-  if (!body.password || !verifyPassword(body.password)) {
+  if (!body.password || !verifyAdminPassword(body.password)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

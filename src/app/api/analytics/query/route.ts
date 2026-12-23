@@ -1,7 +1,7 @@
 import { trackRequest } from '@/lib/usage-meter'
 import { NextRequest, NextResponse } from 'next/server'
 import { firebaseRead } from '@/lib/firebase-server'
-import { createHash, timingSafeEqual } from 'crypto'
+import { verifyAdminPassword } from '@/lib/admin-auth'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -25,21 +25,13 @@ export const maxDuration = 15
  *   - byDay: [{ date: '2025-01-01', views: 100, users: 50 }, ...]
  *   - topReferrers: { 'google.com': 30, 'twitter.com': 10, ... }
  *
- * AUTH: password is verified via SHA-256 hash comparison. The password
- * is NOT stored in plain text anywhere in the codebase — only its hash
- * is. This means even if someone reads the source code on GitHub, they
- * cannot derive the password from the hash (SHA-256 is one-way).
+ * AUTH: password is verified against the SHA-256 hash in the
+ * ADMIN_PASSWORD_HASH environment variable (see lib/admin-auth).
  *
  * The client sends the password in the request body; the server hashes
  * it with SHA-256 and compares using timing-safe comparison (prevents
  * timing attacks that could reveal the hash byte-by-byte).
  */
-
-// SHA-256 hash of the analytics password.
-// Generated with: createHash('sha256').update(PASSWORD).digest('hex')
-// This is a ONE-WAY hash — the password cannot be derived from it.
-// Even if this file is public on GitHub, the password stays secret.
-const PASSWORD_HASH = '5c2113db1bd51e6e6fce4205d8eb36e41f5018d5d32d4c04b294fb02192f474a'
 
 interface AnalyticsEvent {
   deviceId: string
@@ -54,20 +46,6 @@ interface AnalyticsEvent {
   country: string
   countryName: string
   ts: number
-}
-
-function sha256(s: string): string {
-  return createHash('sha256').update(s).digest('hex')
-}
-
-function verifyPassword(input: string): boolean {
-  const inputHash = sha256(input)
-  if (inputHash.length !== PASSWORD_HASH.length) return false
-  try {
-    return timingSafeEqual(Buffer.from(inputHash), Buffer.from(PASSWORD_HASH))
-  } catch {
-    return false
-  }
 }
 
 /**
@@ -96,7 +74,7 @@ async function POST$(req: NextRequest) {
       toTs: number
     }
 
-    if (!body.password || !verifyPassword(body.password)) {
+    if (!body.password || !verifyAdminPassword(body.password)) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 },

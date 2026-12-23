@@ -3,25 +3,36 @@ import { createHash, timingSafeEqual } from 'crypto'
 /**
  * Shared admin password verification for the /debug + analytics endpoints.
  *
- * The password is only stored as a SHA-256 hash — it cannot be derived
- * from the source code. Verification uses timing-safe comparison to
- * prevent byte-by-byte timing attacks.
+ * The SHA-256 hash of the admin password is read ONLY from the
+ * ADMIN_PASSWORD_HASH environment variable (set in Vercel). It is never
+ * stored in the source code. If the variable is missing or malformed,
+ * every admin request is rejected (fail closed).
+ *
+ * Verification uses timing-safe comparison to prevent byte-by-byte
+ * timing attacks.
  */
 
-// SHA-256 hash of the admin password (same one as /api/analytics/query
-// and /api/flags — one password for all admin surfaces).
-const PASSWORD_HASH =
-  '5c2113db1bd51e6e6fce4205d8eb36e41f5018d5d32d4c04b294fb02192f474a'
+function configuredHash(): string | null {
+  const raw = process.env.ADMIN_PASSWORD_HASH?.trim().toLowerCase()
+  if (!raw || !/^[0-9a-f]{64}$/.test(raw)) return null
+  return raw
+}
 
 export function sha256(s: string): string {
   return createHash('sha256').update(s).digest('hex')
 }
 
+export function isAdminPasswordConfigured(): boolean {
+  return configuredHash() !== null
+}
+
 export function verifyAdminPassword(input: string): boolean {
+  const expected = configuredHash()
+  if (!expected) return false
   const inputHash = sha256(input)
-  if (inputHash.length !== PASSWORD_HASH.length) return false
+  if (inputHash.length !== expected.length) return false
   try {
-    return timingSafeEqual(Buffer.from(inputHash), Buffer.from(PASSWORD_HASH))
+    return timingSafeEqual(Buffer.from(inputHash), Buffer.from(expected))
   } catch {
     return false
   }
