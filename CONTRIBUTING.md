@@ -1,6 +1,28 @@
 # Contributing to NeutralWire
 
 Thanks for helping. NeutralWire is free and open source under the MIT License.
+Everyone is welcome. Be kind: read the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Good first issue
+
+New to the project? Start here:
+
+1. Open the list of issues labelled
+   [`good first issue`](https://github.com/rninej/NeutralWire/labels/good%20first%20issue).
+   These are small, well-scoped tasks for a first pull request.
+2. Read the issue fully. It says what to do and what "done" looks like.
+3. Comment on the issue to say you are working on it, so nobody duplicates work.
+4. Make the change on a branch, run the checks, and open one pull request that
+   says `Fixes #<issue number>` in the description.
+5. A maintainer will review. Small, focused pull requests get merged fastest.
+
+Other labels:
+
+- `help wanted` — bigger tasks that need help. Ask questions in the issue.
+- `bug` — something is broken. Say how to reproduce it in your pull request.
+- `documentation` — docs fixes and clarifications.
+
+If you are unsure how to start, ask in the issue. Questions are welcome.
 
 ## Requirements
 
@@ -29,6 +51,7 @@ Create a local `.env` (never commit it) only for the services you need:
 | `FIREBASE_SERVICE_ACCOUNT_BASE64` | Base64-encoded service account JSON (alternative to the above). |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Path to a service account JSON file (alternative). |
 | `ADMIN_PASSWORD_HASH` | SHA-256 hex hash of the admin password for `/debug` and admin APIs. If unset, admin auth fails closed. |
+| `STATS_HASH_SALT` | Optional secret salt for the monthly visitor counter (`/api/stats`). |
 
 AI provider keys, Resend, and other optional integrations are read from environment variables where used. See the code under `src/lib/` for the exact names.
 
@@ -52,7 +75,8 @@ The build requires `VAPID_PRIVATE_KEY` in the environment. Type errors and lint 
 1. Commit and push your branch.
 2. Open a pull request against `main` with a short description of the change and how you tested it.
 3. Keep one topic per pull request. Screenshots are welcome for UI changes.
-4. A maintainer will review. Do not force-push after review starts unless asked.
+4. CI runs install, lint, typecheck and build on every pull request.
+5. A maintainer will review. Do not force-push after review starts unless asked.
 
 ## Report a security issue
 

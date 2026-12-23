@@ -1,76 +1,98 @@
 # NeutralWire
 
-**Left / centre / right news aggregation PWA — see how every outlet spins the same story.**
+**See how left, centre and right outlets spin the same story — side by side.**
 
-NeutralWire clusters the day's news into stories and shows, for each one, how
-left-leaning, centre and right-leaning outlets are covering it — side by side,
-with a lean distribution bar. Completely free: every feature is open to every
-user, with no payments, plans or paywalls. Auto-detects the visitor's country.
-Live at **https://neutralwire.org**.
+[![Live site](https://img.shields.io/badge/live-neutralwire.org-blue)](https://neutralwire.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![CI](https://github.com/rninej/NeutralWire/actions/workflows/ci.yml/badge.svg)](https://github.com/rninej/NeutralWire/actions/workflows/ci.yml)
 
-## Stack
+NeutralWire groups the day's news into stories. For each story, it shows how
+left-leaning, centre and right-leaning outlets cover it, with a lean
+distribution bar. Read the news without an account. Every feature is free.
+There are no ads, no paywalls and no payments.
 
-Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn/ui ·
-Framer Motion · Firebase RTDB (REST + ETag conditional reads) · GDELT + RSS
-aggregation · Web Push · PWA · P2P mesh relay (experimental) · Vercel
+Live at **[neutralwire.org](https://neutralwire.org)**.
 
-## Growth: the Google Discover programme
+![NeutralWire home page](docs/screenshots/home.jpg)
 
-The repo ships a complete Discover readiness surface:
+## Features
 
-| Capability | Where |
-|---|---|
-| `max-image-preview:large` gate | `src/app/layout.tsx` |
-| Crawlable story pages + `NewsArticle` JSON-LD | `src/app/story/[id]/page.tsx` |
-| News sitemap (≤48 h, image entries) | `src/app/news-sitemap.xml/route.ts` |
-| RSS 2.0 feed (Publisher Center ready) | `src/app/feed.xml/route.ts` |
-| Plan / resources / live readiness checks | `/debug/discover` (Discover Kit) |
-| Owner-action docs & scripts | `resources/discover/` |
+- **One story, many outlets.** Clusters the same event across sources and shows
+  each outlet's coverage side by side.
+- **Lean bar.** A blue / grey / red bar shows the left, centre and right share
+  for each story.
+- **All free, no account needed for reading.** News, categories, search, story
+  pages, themes and country detection work without sign-up.
+- **Optional account.** Sync settings, API keys and the email digest across
+  devices.
+- **Auto country detection.** Shows local news based on your country.
+- **Themes and PWA.** Many light/dark themes; installs as a Progressive Web App.
+- **Web Push.** Optional notifications for new stories.
+- **Public monthly counter.** `/stats` shows unique visitors per month, counted
+  without cookies.
 
-Everything Firebase-touching there is bandwidth-safe (the 6.2 GB lesson):
-static sitemap, ETag-cached single reads, CDN `s-maxage` + response ETags.
+![Monthly users page](docs/screenshots/stats.jpg)
 
-## Operations console
+## How it works
 
-`/debug` (password-gated analytics) — PWA growth, feature flags, popup
-system, bug reports + "Make AI Fix", mesh relay monitor, Firebase bandwidth
-panel, push diagnostics. Mobile-friendly: sticky quick-nav chips + the
-Discover Kit entry card.
+1. News is collected from public sources (GDELT, RSS feeds, news APIs).
+2. Stories are clustered by topic and ranked for quality and coverage.
+3. Outlets are rated left, centre or right; the coverage bar is built per story.
+4. Data is stored in Firebase Realtime Database. Server routes authenticate with
+   a Google service account; database rules deny public reads and writes.
+5. The app is a Next.js App Router PWA served from Vercel.
 
-## Develop
+**Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn/ui ·
+Framer Motion · Firebase RTDB · Web Push · PWA
+
+## Run locally
 
 ```bash
+git clone https://github.com/rninej/NeutralWire.git
+cd NeutralWire
 bun install
 bun run dev        # http://localhost:3000
-bun run lint       # eslint
-bunx tsc --noEmit  # types
-bun run build      # production build (type errors fail the build)
 ```
 
-`bun run build` needs a `VAPID_PRIVATE_KEY` in the environment (any valid key —
-web-push validates it at module load; generate one with
-`node scripts/generate-vapid.js`). Production reads the real key from the
-Vercel environment.
+Checks:
 
-## Firebase access
+```bash
+bun run lint
+bunx tsc --noEmit
+bun run build      # needs VAPID_PRIVATE_KEY in the environment (any valid key)
+```
 
-The Realtime Database rules in `database.rules.json` deny public reads and
-writes (`".read": false`, `".write": false`). Server routes authenticate with a
-Google service account. Set one of these environment variables on the server:
+`bun run build` type-checks and fails on type errors. Generate a local push key
+with `node scripts/generate-vapid.js`.
 
-- `FIREBASE_SERVICE_ACCOUNT` — service account JSON (raw)
-- `FIREBASE_SERVICE_ACCOUNT_BASE64` — base64-encoded service account JSON
-- `GOOGLE_APPLICATION_CREDENTIALS` — path to a service account JSON file
+For Firebase-backed routes, set one of `FIREBASE_SERVICE_ACCOUNT`,
+`FIREBASE_SERVICE_ACCOUNT_BASE64` or `GOOGLE_APPLICATION_CREDENTIALS`. Admin
+routes need `ADMIN_PASSWORD_HASH` (SHA-256 hex). Missing secrets fail closed.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full list.
 
-See `src/lib/firebase-server.ts` for the auth model and the ETag
-conditional-read cache. Deploy rule changes with
-`firebase deploy --only database` (config in `firebase.json`).
+## How to contribute
 
-Admin endpoints read the admin password hash from `ADMIN_PASSWORD_HASH`; the
-hash is never stored in the repository.
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md).
+2. Pick an issue labelled [`good first issue`](https://github.com/rninej/NeutralWire/labels/good%20first%20issue)
+   or [`help wanted`](https://github.com/rninej/NeutralWire/labels/help%20wanted).
+3. Make a small, focused pull request. CI runs install, lint, typecheck and build.
 
-## Contributing and security
+Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
+
+## Project docs
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — run locally, make a change, open a PR.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Contributor Covenant.
 - [SECURITY.md](SECURITY.md) — report a vulnerability privately.
+- [ROADMAP.md](ROADMAP.md) — 2027 targets and milestones.
+- [CHANGELOG.md](CHANGELOG.md) — release notes.
 - [LICENSE](LICENSE) — MIT License, copyright rninej.
+
+## Operations
+
+- `/stats` — public monthly unique visitors (from `/api/stats`).
+- `/privacy` — privacy policy.
+- `/debug` — password-gated operations console (analytics, flags, push, mesh).
+- `src/app/api/v1/feed` — public feed API.
+- Firebase rules live in `database.rules.json`; deploy with
+  `firebase deploy --only database`.
