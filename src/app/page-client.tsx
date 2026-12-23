@@ -592,6 +592,9 @@ export default function Home({
   const [apiSearchLoading, setApiSearchLoading] = useState(false)
   const [apiSearchResult, setApiSearchResult] = useState<SearchResponse | null>(null)
   const [localSearchAttempted, setLocalSearchAttempted] = useState(false)
+  // Archive search is opt-in: the live feed filter is fully client-side
+  // (zero server cost); /api/search only runs when the user asks for it.
+  const [archiveQuery, setArchiveQuery] = useState('')
   // Recent searches (localStorage) — loaded when the bar opens, refreshed
   // each time a query commits so the chips update as the user searches.
   const [recentSearches, setRecentSearches] = useState<string[]>([])
@@ -2018,15 +2021,13 @@ export default function Home({
     }
   }, [debouncedSearch, filteredTopics.length, topics.length])
 
-  // --- Full-catalog API search (ALWAYS on while searching) ---
-  // Searches EVERY NeutralWire article ever — the live cache categories
-  // plus the permanent archive (as old as the site). Runs for every
-  // query, not only as a zero-local-results fallback, so archive matches
-  // can augment the local grid below. Case never matters — both layers
-  // lowercase the query and the text.
+  // --- Full-catalog archive search (opt-in, zero cost until asked) ---
+  // The live feed filter above runs on data already in the browser. This
+  // effect only fires after the user clicks "Search all archived stories",
+  // so typing never calls the server.
   const lastApiQueryRef = React.useRef('')
   useEffect(() => {
-    const q = debouncedSearch.trim()
+    const q = archiveQuery.trim()
     if (q.length < 2) return
     if (lastApiQueryRef.current === q) return // already fetched this query
     lastApiQueryRef.current = q
@@ -2052,7 +2053,17 @@ export default function Home({
     return () => {
       cancelled = true
     }
-  }, [debouncedSearch])
+  }, [archiveQuery])
+
+  // A changed query resets the opt-in archive results.
+  useEffect(() => {
+    if (archiveQuery && archiveQuery !== debouncedSearch) {
+      setArchiveQuery('')
+      setApiSearchResult(null)
+      setApiSearchLoading(false)
+      lastApiQueryRef.current = ''
+    }
+  }, [debouncedSearch, archiveQuery])
 
   // --- Fetch news (cache-first from Firebase) ---
   // SILENT REFETCH (v24): when re-fetching the SAME category while the
@@ -2506,6 +2517,8 @@ export default function Home({
     setSearch('')
     setDebouncedSearch('')
     setApiSearchResult(null)
+    setApiSearchLoading(false)
+    setArchiveQuery('')
     setLocalSearchAttempted(false)
     lastApiQueryRef.current = ''
   }
@@ -2546,7 +2559,7 @@ export default function Home({
 
   const featured = filteredTopics[0]
   const rest = filteredTopics.slice(1)
-  const showApiSearch = localSearchAttempted && debouncedSearch
+  const showApiSearch = localSearchAttempted && debouncedSearch && archiveQuery === debouncedSearch
 
   return (
     // #nw-app-root — the adaptive-splash reveal target (globals.css:
@@ -2810,7 +2823,9 @@ export default function Home({
           it's on the outer wrapper, not on category-switch transitions
           (those are handled by the inner AnimatePresence below). */}
       <motion.main
-        className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 lg:px-6 lg:py-8"
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 outline-none lg:px-6 lg:py-8"
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
@@ -2892,6 +2907,26 @@ export default function Home({
               >
                 Clear
               </button>
+            </div>
+          )}
+          {/* Live feed filter status — results are filtered in the browser
+              from data already loaded, so typing never calls the server. */}
+          {debouncedSearch && (
+            <div className="flex flex-wrap items-center gap-2 pt-2 pb-1 text-xs text-muted-foreground">
+              <span>
+                {localSearchAttempted
+                  ? `No stories in this feed match “${debouncedSearch}”.`
+                  : `${filteredTopics.length} ${filteredTopics.length === 1 ? 'story' : 'stories'} in this feed match “${debouncedSearch}”.`}
+              </span>
+              {archiveQuery !== debouncedSearch && (
+                <button
+                  type="button"
+                  onClick={() => setArchiveQuery(debouncedSearch)}
+                  className="rounded-full border border-border bg-muted/60 px-2.5 py-1 text-xs font-medium text-foreground/90 transition-colors hover:bg-muted"
+                >
+                  Search all archived stories
+                </button>
+              )}
             </div>
           )}
           </motion.div>
@@ -3024,9 +3059,21 @@ export default function Home({
                   <AlertCircle className="h-6 w-6" />
                 </motion.div>
                 <div>
-                  {debouncedSearch
-                    ? `No feed stories match "${debouncedSearch}" — searching every archived story…`
-                    : 'No topics found. Try a different category or lower the minimum coverage filter.'}
+                  {debouncedSearch ? (
+                    <>
+                      <div>No stories in this feed match “{debouncedSearch}”.</div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-3"
+                        onClick={() => setArchiveQuery(debouncedSearch)}
+                      >
+                        <Search className="h-4 w-4" /> Search all archived stories
+                      </Button>
+                    </>
+                  ) : (
+                    'No topics found. Try a different category or lower the minimum coverage filter.'
+                  )}
                 </div>
               </Card>
               )}
@@ -3120,7 +3167,7 @@ export default function Home({
                     site). Archive hits that aren't already in the local
                     grid above render here so a search truly covers the
                     whole catalog, not just today's feed. */}
-                {debouncedSearch && filteredTopics.length > 0 && (
+                {debouncedSearch && filteredTopics.length > 0 && archiveQuery === debouncedSearch && (
                   <SearchResults
                     query={debouncedSearch}
                     loading={apiSearchLoading}
