@@ -113,6 +113,10 @@ export default function PrivacyPage() {
             k="Usage analytics (optional)"
             v="Anonymous page views, referrer domain, browser, device type, operating system, approximate country, and timing. Only collected after you accept analytics in the cookie banner."
           />
+          <Row
+            k="Monthly visitor count (always on, cookie-free)"
+            v="A one-way salted hash of your IP address, browser user agent and the current month (plus an all-time hash without the month). It is used only to count unique visitors per month, shown on /stats. We never store the raw IP address, and the hash cannot be reversed. No cookie is set. Crawlers are not counted."
+          />
         </div>
 
         <H2 icon={<Database className={SECTION_ICON} />}>2. Where it is stored</H2>

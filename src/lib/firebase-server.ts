@@ -475,6 +475,68 @@ export async function firebasePatch(
 }
 
 /**
+ * Atomically add `delta` to a numeric node and return the new value.
+ *
+ * Uses Firebase's ETag compare-and-swap: GET with X-Firebase-ETag, then PUT
+ * with If-Match. A 412 means another request changed the value, so we read
+ * again and retry (up to 5 times). Returns null when the write cannot be
+ * done (no service account, network error, or repeated conflicts).
+ */
+export async function firebaseIncrement(
+  path: string,
+  delta = 1,
+): Promise<number | null> {
+  const url = `${DB_URL}/${path}.json`
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const auth = await getFirebaseAuthHeaders()
+      if (!auth.Authorization) return null
+      const res = await withTimeout(
+        fetch(url, {
+          cache: 'no-store',
+          headers: { Accept: 'application/json', 'X-Firebase-ETag': 'true', ...auth },
+        }),
+        FETCH_TIMEOUT_MS,
+      )
+      if (!res.ok && res.status !== 404) return null
+      const etag = res.headers.get('etag')
+      let current = 0
+      if (res.ok) {
+        const text = await res.text()
+        if (text && text !== 'null') {
+          const parsed = Number(JSON.parse(text))
+          if (Number.isFinite(parsed)) current = parsed
+        }
+      }
+      const next = current + delta
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...auth,
+      }
+      if (etag) headers['If-Match'] = etag
+      const put = await withTimeout(
+        fetch(url, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(next),
+          cache: 'no-store',
+        }),
+        FETCH_TIMEOUT_MS + 4000,
+      )
+      if (put.ok) {
+        etagInvalidatePut(path)
+        return next
+      }
+      // 412 = value changed between read and write → retry.
+      if (put.status !== 412) return null
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+/**
  * Sanity check that the database is reachable. Used during cold start
  * to fail fast if there's a config issue.
  */
