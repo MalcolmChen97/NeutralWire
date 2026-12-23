@@ -1,0 +1,59 @@
+# Contributing to NeutralWire
+
+Thanks for helping. NeutralWire is free and open source under the MIT License.
+
+## Requirements
+
+- Bun 1.1+ (or Node.js 20+)
+- No local database is needed for normal UI work. The app reads news from public sources and stores app state in Firebase.
+
+## Run locally
+
+```bash
+git clone https://github.com/rninej/NeutralWire.git
+cd NeutralWire
+bun install
+bun run dev
+```
+
+The app runs at `http://localhost:3000`.
+
+### Environment variables
+
+Create a local `.env` (never commit it) only for the services you need:
+
+| Variable | Purpose |
+|---|---|
+| `VAPID_PRIVATE_KEY` | Web Push. Needed for `bun run build`; any valid key works locally. |
+| `FIREBASE_SERVICE_ACCOUNT` | Firebase RTDB service account JSON (raw). Required by server routes that read/write Firebase. |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` | Base64-encoded service account JSON (alternative to the above). |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Path to a service account JSON file (alternative). |
+| `ADMIN_PASSWORD_HASH` | SHA-256 hex hash of the admin password for `/debug` and admin APIs. If unset, admin auth fails closed. |
+
+AI provider keys, Resend, and other optional integrations are read from environment variables where used. See the code under `src/lib/` for the exact names.
+
+## Make a change
+
+1. Create a branch: `git checkout -b fix/short-description`.
+2. Keep changes focused. Do not commit secrets, `.env` files, screenshots, or local notes.
+3. Use TypeScript and the existing Tailwind/shadcn components.
+4. Run the checks:
+
+```bash
+bun run lint
+bunx tsc --noEmit
+bun run build
+```
+
+The build requires `VAPID_PRIVATE_KEY` in the environment. Type errors and lint errors must be fixed; the build does not ignore them.
+
+## Open a pull request
+
+1. Commit and push your branch.
+2. Open a pull request against `main` with a short description of the change and how you tested it.
+3. Keep one topic per pull request. Screenshots are welcome for UI changes.
+4. A maintainer will review. Do not force-push after review starts unless asked.
+
+## Report a security issue
+
+Do not open a public issue. Follow [SECURITY.md](SECURITY.md).
