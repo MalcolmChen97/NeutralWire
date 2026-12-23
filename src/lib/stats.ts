@@ -28,8 +28,12 @@ import { isBotRequest } from '@/lib/bot-gate'
 import {
   firebaseIncrement,
   firebaseRead,
+  firebaseReadShallow,
   firebaseWrite,
 } from '@/lib/firebase-server'
+import { labelForMonth, monthKey, readCount } from '@/lib/stats-format'
+
+export { labelForMonth, monthKey, readCount }
 
 const SALT = process.env.STATS_HASH_SALT || 'neutralwire-stats-v1'
 
@@ -41,17 +45,9 @@ export interface PublicStats {
   updatedAt: string
 }
 
-function monthKey(now: number = Date.now()): string {
-  return new Date(now).toISOString().slice(0, 7)
-}
-
-function labelForMonth(month: string): string {
+function labelFor(month: string): string {
   try {
-    return new Intl.DateTimeFormat('en', {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(new Date(`${month}-01T00:00:00Z`))
+    return labelForMonth(month)
   } catch {
     return month
   }
@@ -67,11 +63,6 @@ async function sha256(input: string): Promise<string> {
   }
 }
 
-function readCount(value: unknown): number {
-  const n = typeof value === 'number' ? value : Number(value)
-  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
-}
-
 async function readSummary(month: string): Promise<PublicStats> {
   const [monthly, total] = await Promise.all([
     firebaseRead<number>(`stats/summary/monthly/${month}`),
@@ -79,7 +70,7 @@ async function readSummary(month: string): Promise<PublicStats> {
   ])
   return {
     month,
-    monthLabel: labelForMonth(month),
+    monthLabel: labelFor(month),
     monthlyVisitors: readCount(monthly),
     totalVisitors: readCount(total),
     updatedAt: new Date().toISOString(),
@@ -94,11 +85,52 @@ export async function getStats(now: number = Date.now()): Promise<PublicStats> {
     const month = monthKey(now)
     return {
       month,
-      monthLabel: labelForMonth(month),
+      monthLabel: labelFor(month),
       monthlyVisitors: 0,
       totalVisitors: 0,
       updatedAt: new Date().toISOString(),
     }
+  }
+}
+
+export interface MonthlyVisitors {
+  month: string
+  label: string
+  visitors: number
+  current: boolean
+}
+
+/**
+ * The newest `limit` months with their visitor counts, newest first.
+ * One shallow key read plus one tiny read per month. Never throws.
+ */
+export async function getMonthlyHistory(
+  limit = 6,
+  now: number = Date.now(),
+): Promise<MonthlyVisitors[]> {
+  const currentMonth = monthKey(now)
+  const max = Math.max(1, Math.min(24, Math.floor(limit) || 6))
+  try {
+    const keys = await firebaseReadShallow('stats/summary/monthly')
+    const valid = keys
+      .filter((k) => /^\d{4}-\d{2}$/.test(k))
+      .sort()
+      .reverse()
+    if (!valid.includes(currentMonth)) valid.unshift(currentMonth)
+    const months = valid.slice(0, max)
+    const counts = await Promise.all(
+      months.map((m) =>
+        firebaseRead<number>(`stats/summary/monthly/${m}`).catch(() => null),
+      ),
+    )
+    return months.map((m, i) => ({
+      month: m,
+      label: labelFor(m),
+      visitors: readCount(counts[i]),
+      current: m === currentMonth,
+    }))
+  } catch {
+    return []
   }
 }
 
@@ -162,7 +194,7 @@ export async function recordVisit(
 
     return {
       month,
-      monthLabel: labelForMonth(month),
+      monthLabel: labelFor(month),
       monthlyVisitors,
       totalVisitors,
       updatedAt: new Date().toISOString(),
@@ -173,7 +205,7 @@ export async function recordVisit(
     } catch {
       return {
         month,
-        monthLabel: labelForMonth(month),
+        monthLabel: labelFor(month),
         monthlyVisitors: 0,
         totalVisitors: 0,
         updatedAt: new Date().toISOString(),

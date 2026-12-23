@@ -1,7 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowLeft, Users, CalendarDays, ShieldCheck } from 'lucide-react'
-import { getStats } from '@/lib/stats'
+import {
+  ArrowLeft,
+  Users,
+  CalendarDays,
+  ShieldCheck,
+  History,
+} from 'lucide-react'
+import { getMonthlyHistory, getStats } from '@/lib/stats'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -17,11 +23,35 @@ function fmt(n: number): string {
   return n.toLocaleString('en-US')
 }
 
+function fmtUpdated(isoDate: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'UTC',
+    }).format(new Date(isoDate))
+  } catch {
+    return isoDate
+  }
+}
+
 export default async function StatsPage() {
-  const stats = await getStats()
+  const [stats, history] = await Promise.all([
+    getStats(),
+    getMonthlyHistory(6),
+  ])
+  const pastMonths = history.filter((m) => !m.current)
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="min-h-screen bg-background text-foreground outline-none"
+    >
       <div className="mx-auto max-w-2xl px-4 pb-20 pt-6">
         <Link
           href="/"
@@ -65,6 +95,36 @@ export default async function StatsPage() {
           </div>
         </div>
 
+        <p className="mt-3 text-xs text-muted-foreground">
+          Last updated:{' '}
+          <time dateTime={stats.updatedAt}>{fmtUpdated(stats.updatedAt)} UTC</time>
+        </p>
+
+        {pastMonths.length > 0 && (
+          <section className="mt-6 rounded-xl border bg-muted/30 p-4">
+            <h2 className="flex items-center gap-2 text-sm font-bold">
+              <History className="h-4 w-4" />
+              Past months
+            </h2>
+            <ul className="mt-3 divide-y">
+              {pastMonths.map((m) => (
+                <li
+                  key={m.month}
+                  className="flex items-center justify-between py-2 text-sm"
+                >
+                  <span className="text-muted-foreground">{m.label}</span>
+                  <span className="font-semibold tabular-nums">
+                    {fmt(m.visitors)}{' '}
+                    <span className="font-normal text-muted-foreground">
+                      {m.visitors === 1 ? 'visitor' : 'visitors'}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <div className="mt-6 rounded-xl border bg-muted/30 p-4">
           <div className="flex items-center gap-2 text-sm font-bold">
             <ShieldCheck className="h-4 w-4" />
@@ -92,6 +152,6 @@ export default async function StatsPage() {
           is free, has no ads and sells no data.
         </p>
       </div>
-    </div>
+    </main>
   )
 }
