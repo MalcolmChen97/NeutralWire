@@ -391,7 +391,7 @@ export default async function StoryPage({ params }: StoryProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pb-20 pt-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl px-4 pb-20 pt-6 outline-none">
         {/* ── Coverage eyebrow ── */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">

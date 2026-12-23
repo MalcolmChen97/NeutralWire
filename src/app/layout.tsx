@@ -434,6 +434,13 @@ html.nw-release #nw-splash{animation:nw-splash-out .18s ease .05s forwards}
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >
+        {/* Skip link — first focusable element; visible only on keyboard focus. */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[10000] focus:rounded-lg focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-background focus:shadow-lg focus:outline-none"
+        >
+          Skip to content
+        </a>
         {/* ── PWA launch splash — full-screen tri-color animation ──
             Server-rendered (identical HTML for everyone → hydration is a
             no-op) but INVISIBLE by default: the CSS only displays it under

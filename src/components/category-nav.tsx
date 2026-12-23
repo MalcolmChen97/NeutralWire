@@ -156,6 +156,18 @@ export function CategoryNav({
 
   const allCats: Category[] = [...PRIMARY_CATEGORIES, ...SECONDARY_CATEGORIES]
 
+  // Arrow keys move focus between tabs; Home/End jump to the ends.
+  const onTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    let next = idx
+    if (e.key === 'ArrowRight') next = (idx + 1) % allCats.length
+    else if (e.key === 'ArrowLeft') next = (idx - 1 + allCats.length) % allCats.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = allCats.length - 1
+    else return
+    e.preventDefault()
+    chipRefs.current[allCats[next]]?.focus()
+  }
+
   const labelFor = (cat: Category): string => categoryLabel(cat, country)
 
   // ── Keep the ACTIVE chip centred in the scroll row ──
@@ -212,7 +224,7 @@ export function CategoryNav({
         role="tablist"
         aria-label="News categories"
       >
-        {allCats.map((cat) => {
+        {allCats.map((cat, idx) => {
           const active = cat === category
           return (
             <motion.button
@@ -225,13 +237,14 @@ export function CategoryNav({
               role="tab"
               aria-selected={active}
               onClick={() => onSelect(cat)}
+              onKeyDown={(e) => onTabKeyDown(e, idx)}
               whileTap={{ scale: 0.94 }}
               transition={{ duration: 0.15, ease: 'easeOut' }}
               className={cn(
                 // Big touch target: 40px tall on mobile, 36px on sm, a
                 // tighter 32px text-weight chip on desktop (fine pointer,
                 // wrap-enabled row).
-                'relative inline-flex h-10 sm:h-9 lg:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 lg:px-3 lg:text-[13px] text-[13px] sm:text-sm font-semibold transition-colors',
+                'relative inline-flex h-10 sm:h-9 lg:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 lg:px-3 lg:text-[13px] text-[13px] sm:text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                 active
                   ? 'text-background'
                   : 'text-foreground/75 hover:bg-muted hover:text-foreground',
