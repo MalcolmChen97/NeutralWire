@@ -50,6 +50,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.3,
   })
 
+  // Public monthly users page (first-party counter)
+  entries.push({
+    url: `${SITE_URL}/stats`,
+    changeFrequency: 'daily',
+    priority: 0.4,
+  })
+
   // Category pages
   for (const cat of CATEGORIES) {
     entries.push({
