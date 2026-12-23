@@ -106,11 +106,21 @@ export async function generateGuestCodeSmart(): Promise<string> {
  * with the creator's device ID. Returns the code.
  */
 export async function createReferral(deviceId: string): Promise<string> {
-  // Check if this device already has a referral code by checking a
-  // local cache first (avoids creating duplicates).
+  // Browser: go through the server API. The database rules deny direct
+  // client writes, and the API also handles collision checks + counters.
   if (typeof window !== 'undefined') {
     const existing = localStorage.getItem('neutralwire:my-referral-code')
     if (existing) return existing
+    const res = await fetch('/api/referral/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId }),
+    })
+    if (!res.ok) throw new Error('Could not create referral code')
+    const data = (await res.json()) as { code?: string }
+    if (!data.code) throw new Error('Could not create referral code')
+    localStorage.setItem('neutralwire:my-referral-code', data.code)
+    return data.code
   }
 
   let code = generateReferralCode()

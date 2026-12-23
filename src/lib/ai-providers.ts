@@ -48,6 +48,7 @@
  */
 
 import { trackAiCall } from '@/lib/usage-meter'
+import { getFirebaseAuthHeaders } from '@/lib/firebase-server'
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY || ''
 // Base URLs are env-overridable (defaults = production endpoints) so the
@@ -240,7 +241,10 @@ function setProviderCooldown(provider: string, ms: number): void {
           `${HEALTH_DB_URL}/${HEALTH_ROOT}/${PROVIDER_COOLDOWN_NODE}/${provider}.json`,
           {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(await getFirebaseAuthHeaders()),
+            },
             body: JSON.stringify({ until }),
             signal: AbortSignal.timeout(4000),
           },
@@ -392,6 +396,7 @@ async function fetchHealth(): Promise<HealthTable | null> {
   try {
     const res = await fetch(`${HEALTH_DB_URL}/${HEALTH_ROOT}.json`, {
       cache: 'no-store',
+      headers: { ...(await getFirebaseAuthHeaders()) },
       signal: AbortSignal.timeout(4000),
     })
     if (!res.ok) return null
@@ -503,7 +508,10 @@ function recordHealth(
       const path = `${HEALTH_ROOT}/${provider}/${healthKey(model)}`
       const res = await fetch(`${HEALTH_DB_URL}/${path}.json`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(await getFirebaseAuthHeaders()),
+        },
         body: JSON.stringify(h),
         signal: AbortSignal.timeout(4000),
       })

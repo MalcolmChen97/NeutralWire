@@ -1,6 +1,7 @@
 import { trackRequest } from '@/lib/usage-meter'
 import { NextRequest, NextResponse } from 'next/server'
 import { createHash, timingSafeEqual } from 'crypto'
+import { getFirebaseAuthHeaders } from '@/lib/firebase-server'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -116,7 +117,7 @@ type HealthTable = Record<string, Record<string, ModelHealth>>
 
 async function readAiModelHealth(): Promise<HealthTable> {
   try {
-    const r = await probe(`${DB_URL}/aiModelHealth.json`, {}, 4000)
+    const r = await probe(`${DB_URL}/aiModelHealth.json`, { headers: await getFirebaseAuthHeaders() }, 4000)
     if (r.ok && r.json) return r.json as HealthTable
   } catch {}
   return {}
@@ -281,9 +282,9 @@ async function checkFirebase(): Promise<ApiItem> {
     id: 'firebase',
     name: 'Firebase RTDB',
     purpose: 'The entire data layer — caches, accounts, subscriptions, feeds, health stats',
-    file: 'src/lib/firebase-server.ts (DB_URL constant — no key: public read/write rules)',
+    file: 'src/lib/firebase-server.ts (service-account auth via FIREBASE_SERVICE_ACCOUNT; rules deny public access)',
   }
-  const r = await probe(`${DB_URL}/_health.json`)
+  const r = await probe(`${DB_URL}/_health.json`, { headers: await getFirebaseAuthHeaders() })
   if (r.ok || r.status === 200 || r.status === 404) {
     return { ...base, status: 'working', statusText: 'Database reachable.', latencyMs: r.ms, quotaText: 'Spark free plan: 1GB stored / 10GB/month download (the ETag cache keeps real usage far below).' }
   }

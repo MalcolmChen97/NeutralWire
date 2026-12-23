@@ -1,6 +1,6 @@
 import { trackRequest } from '@/lib/usage-meter'
 import { NextRequest, NextResponse } from 'next/server'
-import { firebaseRead, firebaseWrite } from '@/lib/firebase-server'
+import { firebaseRead, firebaseWrite, getFirebaseAuthHeaders } from '@/lib/firebase-server'
 import { verifyAdminPassword } from '@/lib/admin-auth'
 import {
   callAI,
@@ -96,6 +96,7 @@ async function listCacheKeys(): Promise<string[]> {
     const t = setTimeout(() => controller.abort(), 6000)
     const res = await fetch(`${DB_URL}/newsCache.json?shallow=true`, {
       cache: 'no-store',
+      headers: { ...(await getFirebaseAuthHeaders()) },
       signal: controller.signal,
     })
     clearTimeout(t)
@@ -302,6 +303,7 @@ async function fixVideo(
     const t = setTimeout(() => controller.abort(), 6000)
     const res = await fetch(`${DB_URL}/videos6.json?shallow=true`, {
       cache: 'no-store',
+      headers: { ...(await getFirebaseAuthHeaders()) },
       signal: controller.signal,
     })
     clearTimeout(t)

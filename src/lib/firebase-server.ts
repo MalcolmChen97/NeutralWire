@@ -1,15 +1,20 @@
 /**
  * Firebase Realtime Database REST client (server-side).
  *
- * Why REST API instead of the firebase JS SDK or firebase-admin:
- *  - firebase-admin requires a service account JSON, which we don't have
- *    (the user supplied a *client* config, not a service account).
- *  - The firebase JS SDK works server-side but pulls in a large dependency
- *    graph and needs an auth roundtrip (anonymous sign-in) before every
- *    database read.
- *  - The RTDB REST API is a single fetch() call, returns the JSON value
- *    directly, and the user's database has public read/write rules so no
- *    auth token is needed at all. This is the leanest, fastest path.
+ * Authentication: the database rules deny all public reads and writes.
+ * This module signs a Google service-account JWT (RS256) and exchanges it
+ * for a short-lived OAuth2 access token, sent as `Authorization: Bearer`
+ * on every REST call. Configure ONE of these env vars:
+ *   - FIREBASE_SERVICE_ACCOUNT        raw JSON of the service-account key
+ *   - FIREBASE_SERVICE_ACCOUNT_JSON   same (explicit alias)
+ *   - FIREBASE_SERVICE_ACCOUNT_BASE64 base64 of the JSON (newline-safe)
+ *   - GOOGLE_APPLICATION_CREDENTIALS  path to the service-account JSON file
+ * If none is set, requests fall back to unauthenticated access. That only
+ * works while the database rules are public, so set the env var before
+ * locking the rules.
+ *
+ * Why REST instead of the firebase-admin SDK: one fetch() per call, no
+ * large dependency graph, and the ETag cache below still works.
  *
  * Database location: europe-west1 (per the databaseURL).
  *
@@ -39,6 +44,155 @@
 const DB_URL =
   process.env.FB_DB_URL ||
   'https://neutralwire-aaedf-default-rtdb.europe-west1.firebasedatabase.app'
+
+// ── Service-account authentication ───────────────────────────────────
+
+interface ServiceAccountKey {
+  client_email?: string
+  private_key?: string
+}
+
+let cachedServiceAccount: ServiceAccountKey | null | undefined
+
+/** Load a Node built-in without a static import so this module stays
+ *  bundleable for client components (the auth code only runs on Node). */
+function nodeBuiltin<T>(id: string): T | null {
+  try {
+    const proc = typeof process !== 'undefined' ? process : undefined
+    const loader = proc as unknown as { getBuiltinModule?: (name: string) => unknown } | undefined
+    return (loader?.getBuiltinModule?.(id) as T | undefined) ?? null
+  } catch {
+    return null
+  }
+}
+
+function loadServiceAccount(): ServiceAccountKey | null {
+  if (cachedServiceAccount !== undefined) return cachedServiceAccount
+  const candidates = [
+    process.env.FIREBASE_SERVICE_ACCOUNT,
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
+  ].filter(Boolean) as string[]
+  let raw: string | null = null
+  if (candidates.length > 0) {
+    raw = candidates[0].trim()
+  } else if (process.env.FIREBASE_SERVICE_ACCOUNT_BASE64) {
+    try {
+      raw = Buffer.from(process.env.FIREBASE_SERVICE_ACCOUNT_BASE64, 'base64').toString('utf8')
+    } catch {
+      raw = null
+    }
+  } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    try {
+      const fs = nodeBuiltin<{ readFileSync: (path: string, enc: string) => string }>('fs')
+      if (!fs) throw new Error('fs module unavailable')
+      raw = fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS, 'utf8')
+    } catch (err) {
+      console.warn('[firebase] could not read GOOGLE_APPLICATION_CREDENTIALS:', String(err))
+    }
+  }
+  if (!raw) {
+    cachedServiceAccount = null
+    return null
+  }
+  try {
+    const trimmed = raw.trim()
+    const jsonText = trimmed.startsWith('{') ? trimmed : Buffer.from(trimmed, 'base64').toString('utf8')
+    const parsed = JSON.parse(jsonText) as ServiceAccountKey
+    if (parsed.client_email && parsed.private_key) {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n')
+      cachedServiceAccount = parsed
+      return parsed
+    }
+  } catch (err) {
+    console.warn('[firebase] invalid service-account JSON:', String(err))
+  }
+  cachedServiceAccount = null
+  return null
+}
+
+const FIREBASE_SCOPE =
+  'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email'
+const TOKEN_AUDIENCE = 'https://oauth2.googleapis.com/token'
+
+let cachedAccessToken: { token: string; exp: number } | null = null
+let tokenInFlight: Promise<string | null> | null = null
+
+async function mintAccessToken(sa: ServiceAccountKey): Promise<string | null> {
+  try {
+    if (typeof Buffer === 'undefined') return null
+    const crypto = nodeBuiltin<{
+      createSign: (alg: string) => {
+        update: (data: string) => void
+        end: () => void
+        sign: (key: string) => Buffer
+      }
+    }>('crypto')
+    if (!crypto) {
+      console.warn('[firebase] crypto module unavailable — cannot mint service-account token')
+      return null
+    }
+    const b64url = (input: string | Buffer) =>
+      Buffer.from(input).toString('base64url')
+    const now = Math.floor(Date.now() / 1000)
+    const header = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
+    const payload = b64url(
+      JSON.stringify({
+        iss: sa.client_email,
+        scope: FIREBASE_SCOPE,
+        aud: TOKEN_AUDIENCE,
+        iat: now,
+        exp: now + 3600,
+      }),
+    )
+    const signer = crypto.createSign('RSA-SHA256')
+    signer.update(`${header}.${payload}`)
+    signer.end()
+    const assertion = `${header}.${payload}.${signer.sign(sa.private_key as string).toString('base64url')}`
+    const res = await withTimeout(
+      fetch(TOKEN_AUDIENCE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+          assertion,
+        }).toString(),
+        cache: 'no-store',
+      }),
+      8000,
+    )
+    if (!res.ok) {
+      console.warn(`[firebase] token exchange failed: HTTP ${res.status}`)
+      return null
+    }
+    const data = (await res.json()) as { access_token?: string; expires_in?: number }
+    if (!data.access_token) return null
+    const ttlMs = Math.max(60, (data.expires_in ?? 3600) - 120) * 1000
+    cachedAccessToken = { token: data.access_token, exp: Date.now() + ttlMs }
+    return data.access_token
+  } catch (err) {
+    console.warn('[firebase] token exchange error:', err)
+    return null
+  }
+}
+
+async function getFirebaseAccessToken(): Promise<string | null> {
+  if (cachedAccessToken && cachedAccessToken.exp > Date.now()) return cachedAccessToken.token
+  const sa = loadServiceAccount()
+  if (!sa) return null
+  if (!tokenInFlight) {
+    tokenInFlight = mintAccessToken(sa).finally(() => {
+      tokenInFlight = null
+    })
+  }
+  return tokenInFlight
+}
+
+/** Auth headers for any direct Firebase REST fetch. Empty when no service
+ *  account is configured (only valid while rules are public). */
+export async function getFirebaseAuthHeaders(): Promise<Record<string, string>> {
+  const token = await getFirebaseAccessToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
 
 const FETCH_TIMEOUT_MS = 8000
 
@@ -173,7 +327,10 @@ async function doFirebaseRead<T = unknown>(path: string): Promise<T | null> {
   const url = `${DB_URL}/${path}.json`
   try {
     const cached = ETAG_CACHE.get(path)
-    const headers: Record<string, string> = { Accept: 'application/json' }
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      ...(await getFirebaseAuthHeaders()),
+    }
     if (cached?.etag) {
       headers['If-None-Match'] = cached.etag
     } else {
@@ -240,7 +397,10 @@ export async function firebaseReadShallow(path: string): Promise<string[]> {
   const url = `${DB_URL}/${path}.json?shallow=true`
   try {
     const res = await withTimeout(
-      fetch(url, { cache: 'no-store', headers: { Accept: 'application/json' } }),
+      fetch(url, {
+        cache: 'no-store',
+        headers: { Accept: 'application/json', ...(await getFirebaseAuthHeaders()) },
+      }),
       FETCH_TIMEOUT_MS,
     )
     if (!res.ok) return []
@@ -269,7 +429,7 @@ export async function firebaseWrite<T = unknown>(
     const res = await withTimeout(
       fetch(url, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await getFirebaseAuthHeaders()) },
         body: JSON.stringify(value),
         cache: 'no-store',
       }),
@@ -300,7 +460,7 @@ export async function firebasePatch(
     const res = await withTimeout(
       fetch(url, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await getFirebaseAuthHeaders()) },
         body: JSON.stringify(value),
         cache: 'no-store',
       }),
@@ -337,7 +497,7 @@ export async function firebasePush<T = unknown>(path: string, value: T): Promise
     const res = await withTimeout(
       fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await getFirebaseAuthHeaders()) },
         body: JSON.stringify(value),
         cache: 'no-store',
       }),
@@ -365,6 +525,7 @@ export async function firebaseDelete(path: string): Promise<boolean> {
     const res = await withTimeout(
       fetch(url, {
         method: 'DELETE',
+        headers: { ...(await getFirebaseAuthHeaders()) },
         cache: 'no-store',
       }),
       FETCH_TIMEOUT_MS,
