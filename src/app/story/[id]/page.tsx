@@ -9,6 +9,9 @@ import { plainSummaryText, isTemplateSummary } from '@/lib/summary-sections'
 import { generateStorySummaryBounded } from '@/lib/summary-generate'
 import { BiasBar } from '@/components/bias-bar'
 import { StorySummaryLive } from '@/components/story-summary-live'
+import { ShareButtons } from '@/components/share-buttons'
+import { storyCardPath } from '@/lib/share-card'
+import { storyShareUrl } from '@/lib/share'
 import {
   SITE_URL,
   SITE_NAME,
@@ -169,10 +172,13 @@ export async function generateMetadata({
   // the PRIMARY og:image (and JSON-LD image + page hero + sitemap image)
   // so Google indexes the branded bias-bar image, not a bare photo.
   const composite = new URL(ogImageForTopic(id), SITE_URL).toString()
+  // Server-drawn share card with the headline, outlets and NeutralWire name.
+  // It needs no article photo, so every story has a good preview.
+  const card = new URL(storyCardPath(id), SITE_URL).toString()
 
-  // Composite FIRST (the branded image Google/Discover should pick);
-  // the raw photo stays as the guaranteed second candidate.
+  // Share card FIRST, then the photo composite, then the raw photo.
   const images: Array<{ url: string; width: number; height: number }> = [
+    { url: card, width: 1200, height: 630 },
     { url: composite, width: 1200, height: 630 },
   ]
   const hero = heroImageForUrl(topic.imageUrl)
@@ -232,9 +238,8 @@ function newsArticleJsonLd(
   storedSummary: string | null,
 ): string {
   const canonical = `${SITE_URL}/story/${encodeURIComponent(id)}`
-  // Composite (photo + NW banner + bias bar) FIRST — the branded image
-  // Google should index for this story (matches og:image + the hero).
-  const image = [ogImageForTopic(id), heroImageForUrl(topic.imageUrl)]
+  // Share card first (matches og:image), then the photo composite + hero.
+  const image = [storyCardPath(id), ogImageForTopic(id), heroImageForUrl(topic.imageUrl)]
     .filter((u): u is string => Boolean(u))
     .map((u) => new URL(u, SITE_URL).toString())
 
@@ -440,6 +445,12 @@ export default async function StoryPage({ params }: StoryProps) {
           ) : null}
           <span>· {topic.articles?.length || 0} sources</span>
         </div>
+
+        {/* One-tap sharing — plain links, no third-party scripts. */}
+        <ShareButtons
+          url={storyShareUrl(SITE_URL, id)}
+          title={topic.title}
+        />
 
         {/* ── THE Neutral Summary — the exact card the app renders. The
             summary is generated DURING the render when missing (see

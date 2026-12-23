@@ -8,6 +8,7 @@ import {
   type SubtopicNavMode,
 } from '@/lib/home-flags'
 import { VideoWatchProvider, VideoPreviewProvider } from '@/lib/video-watch'
+import { categoryMeta } from '@/lib/category-meta'
 import PageClient from './page-client'
 
 // Force dynamic rendering so metadata is generated per-request (needed for
@@ -35,6 +36,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const params = await searchParams
   const topicId = typeof params.topic === 'string' ? params.topic : undefined
+  const categorySlug = typeof params.category === 'string' ? params.category : undefined
 
   const defaultMeta: Metadata = {
     title: 'NeutralWire — See How Every Outlet Spins the Same Story',
@@ -55,7 +57,35 @@ export async function generateMetadata({
     },
   }
 
-  if (!topicId) return defaultMeta
+  // Category deep links (/?category=world): proper title, description,
+  // canonical and OG/Twitter tags so a shared category link previews well.
+  if (!topicId) {
+    const cat = categoryMeta(categorySlug)
+    if (cat) {
+      const canonical = `https://neutralwire.org${cat.path}`
+      const ogImage = '/api/og-image'
+      return {
+        title: cat.title,
+        description: cat.description,
+        alternates: { canonical },
+        openGraph: {
+          title: cat.ogTitle,
+          description: cat.description,
+          type: 'website',
+          url: canonical,
+          siteName: 'NeutralWire',
+          images: [{ url: ogImage, width: 1200, height: 630 }],
+        },
+        twitter: {
+          card: 'summary_large_image',
+          title: cat.ogTitle,
+          description: cat.description,
+          images: [ogImage],
+        },
+      }
+    }
+    return defaultMeta
+  }
 
   try {
     // ONE shared lookup: archive first, then EVERY live newsCache key

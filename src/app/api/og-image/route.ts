@@ -72,8 +72,10 @@ function getFallbackJpg(): Buffer {
 async function GET$(req: NextRequest) {
   const sp = req.nextUrl.searchParams
   const topicId = sp.get('topicId') || ''
+  // No topicId → serve the branded fallback card (used by the default and
+  // category page OG tags). Never a 400, so every shared link has an image.
   if (!topicId) {
-    return NextResponse.json({ error: 'Missing topicId' }, { status: 400 })
+    return serveFallbackImage()
   }
 
   // ── Allow override params for faster notification image generation ──

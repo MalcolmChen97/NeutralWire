@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   reactStrictMode: false,
+  // Story share card route reads these font files at runtime.
+  outputFileTracingIncludes: {
+    '/api/**': ['./src/app/api/og-image/fonts/*.ttf'],
+  },
 };
 
 export default nextConfig;

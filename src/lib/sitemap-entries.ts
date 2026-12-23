@@ -1,0 +1,86 @@
+/**
+ * sitemap-entries.ts — pure builder for /sitemap.xml entries.
+ * Kept free of Firebase/Next imports so it can be unit-tested with bun test.
+ */
+
+export const SITEMAP_STORY_LIMIT = 100
+
+export interface SitemapStory {
+  id: string
+  lastmod?: number
+}
+
+export interface SitemapEntry {
+  url: string
+  lastModified?: Date
+  changeFrequency?:
+    | 'always'
+    | 'hourly'
+    | 'daily'
+    | 'weekly'
+    | 'monthly'
+    | 'yearly'
+    | 'never'
+  priority?: number
+}
+
+export function buildSitemapEntries(
+  siteUrl: string,
+  opts: {
+    categories: readonly string[]
+    stories: readonly SitemapStory[]
+    now?: Date
+    maxStories?: number
+  },
+): SitemapEntry[] {
+  const base = siteUrl.replace(/\/+$/, '')
+  const now = opts.now ?? new Date()
+  const max = opts.maxStories ?? SITEMAP_STORY_LIMIT
+  const entries: SitemapEntry[] = []
+
+  entries.push({
+    url: base,
+    lastModified: now,
+    changeFrequency: 'hourly',
+    priority: 1.0,
+  })
+  entries.push({
+    url: `${base}/privacy`,
+    changeFrequency: 'yearly',
+    priority: 0.3,
+  })
+  entries.push({
+    url: `${base}/stats`,
+    changeFrequency: 'daily',
+    priority: 0.4,
+  })
+
+  for (const cat of opts.categories) {
+    entries.push({
+      url: `${base}/?category=${encodeURIComponent(cat)}`,
+      lastModified: now,
+      changeFrequency: 'hourly',
+      priority: 0.9,
+    })
+  }
+
+  const seen = new Set<string>()
+  let added = 0
+  for (const story of opts.stories) {
+    if (added >= max) break
+    if (!story?.id || seen.has(story.id)) continue
+    seen.add(story.id)
+    const entry: SitemapEntry = {
+      url: `${base}/story/${encodeURIComponent(story.id)}`,
+      changeFrequency: 'weekly',
+      priority: 0.7,
+    }
+    if (story.lastmod && Number.isFinite(story.lastmod)) {
+      entry.lastModified = new Date(story.lastmod)
+    }
+    entries.push(entry)
+    added += 1
+  }
+
+  return entries
+}

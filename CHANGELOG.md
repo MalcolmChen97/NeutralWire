@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.3.0 (2026-12-23)
+
+- Per-story share image: new `/api/story-card/<id>` route draws the story
+  headline, top outlets and the NeutralWire name as a 1200×630 PNG with
+  `next/og` ImageResponse. It is the primary `og:image` and `twitter:image`
+  on every story page, needs no article photo, and is CDN-cached for 30 days.
+  The photo composite stays as the second image candidate.
+- Share buttons on every story page: X, WhatsApp, Reddit and copy link.
+  Plain links and one clipboard call; no third-party scripts or tracking.
+  Copy link shows a short "Copied" state.
+- `/sitemap.xml` now lists up to 100 recent story URLs (deduped, ISR-cached
+  for 1 hour), plus all category pages.
+- Category links (`/?category=…`) now have their own title, description,
+  canonical URL and Open Graph / Twitter tags. The default OG image now
+  serves the branded fallback card instead of returning 400.
+- CI: upgraded `actions/checkout` to v5 to clear the Node.js 20 deprecation
+  annotation.
+- Unit tests for the share URL builders, share-card helpers, category
+  metadata and sitemap entry builder.
+
 ## v1.2.0 (2026-12-23)
 
 - JSON Feed 1.1 at `/feed.json` (same top stories as `/feed.xml`, CDN-cached,
