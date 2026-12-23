@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.2.0 (2026-12-23)
+
+- JSON Feed 1.1 at `/feed.json` (same top stories as `/feed.xml`, CDN-cached,
+  ETag for zero-byte 304s).
+- `/stats` now shows the last update time and a "Past months" list of earlier
+  months with their unique visitor counts.
+- Search filters the stories already loaded in the browser. The full archive
+  search (`/api/search`) now runs only when the user clicks "Search all
+  archived stories", so typing makes no server requests.
+- Accessibility: skip-to-content link (first focusable element) and arrow-key
+  / Home / End navigation with a visible focus ring on the category tabs.
+- `/stats` added to `sitemap.xml`.
+- Unit tests for the stats helpers with `bun test`, and a Test step in CI
+  (runs before typecheck and build).
+
 ## v1.1.0 (2026-12-23)
 
 - Monthly users: new first-party, cookie-free unique visitor counter.
