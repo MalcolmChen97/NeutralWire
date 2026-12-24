@@ -134,7 +134,9 @@ export default async function StatsPage() {
             Each visit is turned into a one-way salted hash of your IP address,
             browser user agent and the current month. We store only the hash,
             never the IP address. The hash is used to count each person once
-            per month. Crawlers are not counted. No cookies and no account are
+            per month. Crawlers that identify themselves are not counted. Some
+            automated traffic still gets through, so treat this as a rough
+            count, not as full analytics. No cookies and no account are
             needed. Read more in the{' '}
             <Link
               href="/privacy"
