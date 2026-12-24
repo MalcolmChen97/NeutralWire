@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.4.0 (2026-12-24)
+
+- New `/about` page: where the stories come from, how the same story is
+  grouped across outlets, how outlets get a left/centre/right label, the
+  MIT licence, and links to the repo and the open issues. Linked from the
+  README and added to `/sitemap.xml`.
+- `/stats` and `/privacy` now describe the visitor counter exactly as it
+  behaves: only crawlers that identify themselves are filtered out, some
+  automated traffic is still recorded, and the monthly number is a rough
+  guide. Issue #15 tracks the stricter filter.
+- README: link back to Open Source Alternative and restore the deploy
+  command in the operations list.
+
 ## v1.3.0 (2026-12-23)
 
 - Per-story share image: new `/api/story-card/<id>` route draws the story
