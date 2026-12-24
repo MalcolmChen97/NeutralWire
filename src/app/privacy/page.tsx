@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
 }
 
-const LAST_UPDATED = '23 December 2026'
+const LAST_UPDATED = '24 December 2026'
 const CONTACT_EMAIL = 'moneyisbroken@gmail.com'
 
 const SECTION_ICON = 'mt-1 h-5 w-5 shrink-0 text-foreground/70'
@@ -115,7 +115,7 @@ export default function PrivacyPage() {
           />
           <Row
             k="Monthly visitor count (always on, cookie-free)"
-            v="A one-way salted hash of your IP address, browser user agent and the current month (plus an all-time hash without the month). It is used only to count unique visitors per month, shown on /stats. We never store the raw IP address, and the hash cannot be reversed. No cookie is set. Crawlers are not counted."
+            v="A one-way salted hash of your IP address, browser user agent and the current month (plus an all-time hash without the month). It is used only to count unique visitors per month, shown on /stats. We never store the raw IP address, and the hash cannot be reversed. No cookie is set. Crawlers that identify themselves are not counted; some automated traffic may still be recorded."
           />
         </div>
 
