@@ -12,7 +12,9 @@ left-leaning, centre and right-leaning outlets cover it, with a lean
 distribution bar. Read the news without an account. Every feature is free.
 There are no ads, no paywalls and no payments.
 
-Live at **[neutralwire.org](https://neutralwire.org)**.
+Live at **[neutralwire.org](https://neutralwire.org)**. Read
+[how it works](https://neutralwire.org/about) for the sources, the grouping and
+the outlet labels.
 
 ![NeutralWire home page](docs/screenshots/home.jpg)
 
@@ -42,6 +44,9 @@ Live at **[neutralwire.org](https://neutralwire.org)**.
 4. Data is stored in Firebase Realtime Database. Server routes authenticate with
    a Google service account; database rules deny public reads and writes.
 5. The app is a Next.js App Router PWA served from Vercel.
+
+The plain-English version of these steps is at
+[neutralwire.org/about](https://neutralwire.org/about).
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn/ui ·
 Framer Motion · Firebase RTDB · Web Push · PWA
@@ -91,6 +96,7 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
 
 ## Operations
 
+- `/about` — sources, story grouping, outlet labels and the licence.
 - `/stats` — public monthly unique visitors (from `/api/stats`).
 - `/privacy` — privacy policy.
 - `/debug` — password-gated operations console (analytics, flags, push, mesh).
