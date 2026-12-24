@@ -5,6 +5,7 @@
 [![Live site](https://img.shields.io/badge/live-neutralwire.org-blue)](https://neutralwire.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![CI](https://github.com/rninej/NeutralWire/actions/workflows/ci.yml/badge.svg)](https://github.com/rninej/NeutralWire/actions/workflows/ci.yml)
+[![Listed on Open Source Alternative](https://img.shields.io/badge/listed%20on-opensourcealternative.dev-1f6f43)](https://opensourcealternative.dev/)
 
 NeutralWire groups the day's news into stories. For each story, it shows how
 left-leaning, centre and right-leaning outlets cover it, with a lean
@@ -95,4 +96,4 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
 - `/debug` — password-gated operations console (analytics, flags, push, mesh).
 - `src/app/api/v1/feed` — public feed API.
 - Firebase rules live in `database.rules.json`; deploy with
-  `firebase deploy --only database`.
+  `firebase --only database`.
