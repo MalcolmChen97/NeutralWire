@@ -96,4 +96,4 @@ Ideas and plans for 2027 are in [ROADMAP.md](ROADMAP.md).
 - `/debug` — password-gated operations console (analytics, flags, push, mesh).
 - `src/app/api/v1/feed` — public feed API.
 - Firebase rules live in `database.rules.json`; deploy with
-  `firebase --only database`.
+  `firebase deploy --only database`.
